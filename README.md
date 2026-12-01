@@ -149,3 +149,15 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Canonical session storage compatibility
+
+When an agent has a canonical SQLite store, the hook uses the public
+`session-store-runtime` and `session-transcript-runtime` SDK capabilities. It
+never treats a SQLite locator as a transcript or falls back to a stale JSON
+migration sidecar. Missing SDK capabilities, changed bindings, unsafe paths,
+non-linear branches, stalled cursors and exhausted read budgets fail closed.
+Legacy JSONL-only agents retain the existing authoritative-store checks.
+Canonical reads are bounded to 16 pages, 32 MiB scanned and five seconds; the
+retained tail remains at most 2 MiB. Bootstrap requires the same session and
+canonical cursor digest. This source sync does not install or activate a hook.

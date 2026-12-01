@@ -29,7 +29,8 @@
     "INSTALL.md",
     "llms.txt",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "scripts/test_canonical_session.mjs"
   ],
   "openclaw": {
     "extensions": [],
@@ -38,14 +39,15 @@
     ]
   },
   "scripts": {
-    "test": "npm run test:core && npm run test:resilience && npm run test:p1c && npm run test:authority",
+    "test": "npm run test:core && npm run test:resilience && npm run test:p1c && npm run test:authority && npm run test:canonical",
     "test:core": "node scripts/test_compact_handoff_hook.mjs",
     "test:resilience": "node scripts/test_compact_handoff_resilience.mjs",
     "test:p1c": "node scripts/test_compact_handoff_p1c.mjs",
     "test:authority": "node scripts/test_session_authority.mjs",
     "postrun:check": "node scripts/post_run_check.mjs",
     "test:ci:workflow-contract": "node scripts/test_ci_workflow_contract.mjs",
-    "check:push": "npm test && npm run postrun:check && npm pack --dry-run && npm run test:ci:workflow-contract"
+    "check:push": "npm test && npm run postrun:check && npm pack --dry-run && npm run test:ci:workflow-contract",
+    "test:canonical": "node scripts/test_canonical_session.mjs"
   },
   "keywords": [
     "openclaw",
