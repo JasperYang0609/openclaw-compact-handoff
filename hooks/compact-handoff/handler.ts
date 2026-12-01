@@ -55,6 +55,9 @@ type SessionTail = {
   text: string;
   truncatedAtStart: boolean;
   reason?: string;
+  pages?: number;
+  scannedBytes?: number;
+  cursor?: string;
 };
 
 type FileIdentity = {
@@ -615,6 +618,63 @@ async function trustedConventionalTranscript(
   return undefined;
 }
 
+// Canonical storage is authoritative when present. Never interpret a SQLite
+// locator as a filesystem transcript or fall back to a stale migration sidecar.
+async function resolveCanonicalSessionEntry(event: any, agentId: string, sessionKey: string): Promise<any | undefined> {
+  const stateDir = process.env.OPENCLAW_STATE_DIR || path.join(os.homedir(), ".openclaw");
+  const storePath = path.join(stateDir, "agents", agentId, "agent", "openclaw-agent.sqlite");
+  const unavailable = { canonical: true, canonicalUnavailable: true };
+  let stat: any;
+  // Probe file existence without reading contents or invoking the SDK. An
+  // unsafe legacy-only ancestor must not invent a canonical authority.
+  try {
+    stat = await fs.lstat(storePath);
+  } catch (error: any) {
+    if (error?.code === "ENOENT") return undefined;
+    return unavailable;
+  }
+  // Once a canonical file is observed, every trust/I/O failure is unavailable;
+  // even a subsequent ENOENT must not fall back to a stale legacy sidecar.
+  try {
+    let current = stateDir;
+    for (const component of ["", "agents", agentId, "agent"]) {
+      if (component) current = path.join(current, component);
+      const directory = await fs.lstat(current);
+      if (!directory.isDirectory() || directory.isSymbolicLink()
+          || (directory.mode & 0o022) !== 0
+          || (typeof process.getuid === "function" && directory.uid !== process.getuid())) return unavailable;
+    }
+    if (stat.isSymbolicLink()) return unavailable;
+    assertSafeRegularFileStat(stat, Number.MAX_SAFE_INTEGER);
+  } catch {
+    return unavailable;
+  }
+  try {
+    const scope = { agentId, sessionKey, storePath, env: { ...process.env }, readConsistency: "latest" as const, hydrateSkillPromptRefs: false };
+    const { getSessionEntryAsync } = await import("openclaw/plugin-sdk/session-store-runtime");
+    const { resolveSessionTranscriptIdentity } = await import("openclaw/plugin-sdk/session-transcript-runtime");
+    const entry = await getSessionEntryAsync(scope);
+    const sessionId = safePathComponent(entry?.sessionId, 180);
+    if (!sessionId) return unavailable;
+    const direct = sessionEntryFromEvent(event);
+    if ([direct?.sessionId, event?.context?.sessionId].some((id) => id !== undefined && id !== sessionId)) return unavailable;
+    // Public metadata deliberately has no filesystem transcript locator.
+    if (direct?.sessionFile !== undefined) return unavailable;
+    const target = { ...scope, sessionId };
+    const identity = await resolveSessionTranscriptIdentity(target);
+    const latest = await getSessionEntryAsync(scope);
+    const after = await fs.lstat(storePath);
+    if (identity?.sessionId !== sessionId || identity?.agentId !== agentId
+        || identity?.sessionKey !== sessionKey || latest?.sessionId !== sessionId
+        || after.isSymbolicLink() || after.dev !== stat.dev || after.ino !== stat.ino) return unavailable;
+    return { canonical: true, sessionId, totalTokens: safeRuntimeNumber(latest.totalTokens),
+      contextTokens: safeRuntimeNumber(latest.contextTokens), canonicalTarget: target,
+      canonicalIdentity: identity, canonicalStoreIdentity: { dev: stat.dev, ino: stat.ino } };
+  } catch {
+    return unavailable;
+  }
+}
+
 async function resolveSessionEntry(event: any): Promise<any> {
   const direct = sessionEntryFromEvent(event);
   const sessionKey = event?.sessionKey || event?.context?.sessionKey;
@@ -634,6 +694,9 @@ async function resolveSessionEntry(event: any): Promise<any> {
   const topicId = topicIdFromSessionKey(sessionKey);
   if (!agentId) return safeMetadata;
   if (parts.length >= 5 && !topicId) return safeMetadata;
+
+  const canonical = await resolveCanonicalSessionEntry(event, agentId, sessionKey);
+  if (canonical) return canonical;
 
   const sessionsDir = await trustedSessionsDirectory(agentId);
   if (!sessionsDir) return safeMetadata;
@@ -1088,10 +1151,78 @@ function redactSensitiveText(input: string): string {
     .replace(/\b[A-Za-z0-9_-]{80,}\b/g, "[REDACTED_LONG_TOKEN]");
 }
 
+async function readCanonicalSessionTail(entry: any): Promise<SessionTail> {
+  const unavailable = (reason: string): SessionTail => ({ available: false, text: "", truncatedAtStart: false, reason });
+  if (entry.canonicalUnavailable || !entry.canonicalTarget) return unavailable("canonical-identity-unavailable");
+  const target = entry.canonicalTarget;
+  const started = performance.now();
+  const deadline = started + 5000;
+  let cursor: string | undefined;
+  let pages = 0;
+  let scannedBytes = 0;
+  let retainedBytes = 0;
+  let truncatedAtStart = false;
+  let lastId: string | null = null;
+  const lines: Array<{ text: string; bytes: number }> = [];
+  try {
+    const { getSessionEntryAsync } = await import("openclaw/plugin-sdk/session-store-runtime");
+    const { readSessionTranscriptRawDelta } = await import("openclaw/plugin-sdk/session-transcript-runtime");
+    const current = async () => {
+      const stat = await fs.lstat(target.storePath);
+      if (stat.isSymbolicLink()) throw fileLockError("canonical store changed", "ESTALE");
+      assertFileIdentity(stat, entry.canonicalStoreIdentity);
+      return (await getSessionEntryAsync(target))?.sessionId === entry.sessionId;
+    };
+    while (pages < 16 && scannedBytes < 32 * 1024 * 1024 && performance.now() < deadline) {
+      if (!await current()) return unavailable("canonical-binding-changed");
+      const page = await readSessionTranscriptRawDelta({ ...target, cursor, maxBytes: MAX_SESSION_TAIL_BYTES, maxEvents: 1000 });
+      pages += 1;
+      if (page.kind !== "page") return unavailable("canonical-cursor-unavailable");
+      if (page.requiredBytes) return unavailable("canonical-oversized-event");
+      if (typeof page.cursor !== "string" || !Array.isArray(page.events)
+          || !Number.isSafeInteger(page.serializedBytes) || page.serializedBytes < 0
+          || page.serializedBytes > MAX_SESSION_TAIL_BYTES) return unavailable("canonical-invalid-page");
+      scannedBytes += page.serializedBytes;
+      for (const row of page.events) {
+        const record = row.event;
+        // Raw history is NOT an active-branch projection. Reject non-linear
+        // ancestry rather than promote a retired branch's request or summary.
+        if (record?.type === "branch_summary") return unavailable("canonical-branch-unavailable");
+        if (record?.type !== "session") {
+          if (!record || typeof record.id !== "string" || record.parentId !== lastId) return unavailable("canonical-branch-unavailable");
+          lastId = record.id;
+        }
+        const text = `${JSON.stringify(record)}\n`;
+        const bytes = Buffer.byteLength(text);
+        if (bytes > MAX_SESSION_TAIL_BYTES) return unavailable("canonical-oversized-event");
+        while (retainedBytes + bytes > MAX_SESSION_TAIL_BYTES && lines.length) {
+          retainedBytes -= lines.shift()!.bytes;
+          truncatedAtStart = true;
+        }
+        lines.push({ text, bytes }); retainedBytes += bytes;
+      }
+      if (page.hasMore && (page.cursor === cursor || !page.events.length)) return unavailable("canonical-cursor-stalled");
+      cursor = page.cursor;
+      if (!page.hasMore) {
+        // Fence generation/rotation and append between the final page and use.
+        const fence = await readSessionTranscriptRawDelta({ ...target, cursor, maxBytes: 1, maxEvents: 1 });
+        if (fence.kind !== "page" || fence.hasMore || fence.events.length || fence.requiredBytes
+            || !await current()) return unavailable("canonical-source-changed");
+        if (performance.now() >= deadline) return unavailable("canonical-scan-budget");
+        return { available: true, text: lines.map((line) => line.text).join(""), truncatedAtStart, pages, scannedBytes, cursor };
+      }
+    }
+    return unavailable("canonical-scan-budget");
+  } catch {
+    return unavailable("canonical-read-failed");
+  }
+}
+
 async function readSessionTail(
-  sessionFile: string | undefined,
+  sessionFile: any,
   expectedIdentity?: FileIdentity,
 ): Promise<SessionTail> {
+  if (sessionFile?.canonical) return readCanonicalSessionTail(sessionFile);
   if (!sessionFile) {
     return {
       available: false,
@@ -1403,6 +1534,7 @@ function buildHandoff(params: {
     `- sessionKey: ${compactMetadataValue(sessionKey)}`,
     `- sessionId: ${compactMetadataValue(sessionId)}`,
     `- sessionFile: ${compactMetadataValue(sessionFile)}`,
+    ...(sessionEntry.canonicalCursor ? [`- canonicalCursor: ${sessionEntry.canonicalCursor}`] : []),
     ...stats,
   ].join("\n"), 1800, "\n…[session metadata truncated]");
   const workingState = clipUtf16Safe(
@@ -2117,7 +2249,14 @@ async function writeHandoffUnlocked(event: any, phase: "before" | "after" | "ear
 
   const sessionEntry = resolvedEntry || await resolveSessionEntry(event);
   const sessionKeyOrId = event.sessionKey || sessionEntry.sessionId || "unknown";
-  const sessionTail = await readSessionTail(sessionEntry.sessionFile, sessionEntry.sessionFileIdentity);
+  const sessionTail = await readSessionTail(sessionEntry.canonical ? sessionEntry : sessionEntry.sessionFile, sessionEntry.sessionFileIdentity);
+  if (sessionEntry.canonical) {
+    if (!sessionTail.available || !sessionTail.cursor) {
+      logWarn(`canonical handoff unavailable: ${sessionTail.reason || "canonical-read-failed"}`);
+      throw fileLockError("canonical handoff unavailable", "ECANONICAL");
+    }
+    sessionEntry.canonicalCursor = createHash("sha256").update(sessionTail.cursor).digest("hex");
+  }
   const recentMessages = parseRecentMessages(sessionTail.text);
   const nativeSummaryAudit = phase === "after"
     ? auditNativeSummary(sessionTail, recentMessages)
@@ -2237,7 +2376,13 @@ async function maybeWriteEarlyHandoffUnlocked(event: any) {
   const totalTokens = typeof sessionEntry.totalTokens === "number" ? sessionEntry.totalTokens : undefined;
   const contextTokens = typeof sessionEntry.contextTokens === "number" ? sessionEntry.contextTokens : undefined;
   const ratio = totalTokens && contextTokens ? totalTokens / contextTokens : 0;
-  const byteSize = await transcriptByteSize(sessionEntry.sessionFile, sessionEntry.sessionFileIdentity);
+  if (sessionEntry.canonicalUnavailable) throw fileLockError("canonical identity unavailable", "ECANONICAL");
+  const canonicalTail = sessionEntry.canonical ? await readSessionTail(sessionEntry) : undefined;
+  if (canonicalTail && !canonicalTail.available) {
+    logWarn(`canonical early handoff unavailable: ${canonicalTail.reason || "canonical-read-failed"}`);
+    throw fileLockError("canonical tail unavailable", "ECANONICAL");
+  }
+  const byteSize = canonicalTail?.scannedBytes ?? await transcriptByteSize(sessionEntry.sessionFile, sessionEntry.sessionFileIdentity);
   const thresholdHit = ratio >= EARLY_TOKEN_RATIO || (byteSize ?? 0) >= EARLY_TRANSCRIPT_BYTES;
   if (!thresholdHit) return;
 
@@ -2335,6 +2480,16 @@ async function injectBootstrapUnlocked(event: any) {
       }
 
       if (content?.trim()) {
+        const binding = await resolveSessionEntry(event);
+        if (binding.canonical) {
+          const tail = await readSessionTail(binding);
+          const storedCursor = content.match(/^- canonicalCursor: ([0-9a-f]{64})$/m)?.[1];
+          const storedId = content.match(/^- sessionId: ([^\s\r\n]+)$/m)?.[1];
+          if (!tail.available || !tail.cursor || storedId !== binding.sessionId
+              || storedCursor !== createHash("sha256").update(tail.cursor).digest("hex")) {
+            throw fileLockError("canonical handoff no longer current", "ECANONICAL");
+          }
+        }
         const generationId = handoffGenerationId(content);
         const now = Date.now();
         const expiresAtMs = currentMtimeMs + HANDOFF_INJECTION_TTL_MS;

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Synchronize canonical SQLite session reads through public SDK APIs, with bounded pagination and fail-closed identity/cursor/branch checks.
+- Add isolated canonical-store regression coverage; retain legacy authority and resilience tests.
+
 All notable changes to OpenClaw Compact Handoff are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use semantic versioning.
