@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document and provide an optional OpenClaw 2026.12.3 core patch (with regression test) for a native chat runtime being reused on the wrong summary provider. No change to the hook package, its stable release, or its notification policy.
+
 - Synchronize canonical SQLite session reads through public SDK APIs, with bounded pagination and fail-closed identity/cursor/branch checks.
 - Add isolated canonical-store regression coverage; retain legacy authority and resilience tests.
 
