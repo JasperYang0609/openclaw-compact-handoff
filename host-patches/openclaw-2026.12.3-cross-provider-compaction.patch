@@ -1,0 +1,117 @@
+diff --git a/src/agents/embedded-agent-runner/compaction-runtime-context.test.ts b/src/agents/embedded-agent-runner/compaction-runtime-context.test.ts
+index 0dd1a48b0e7..ea452fcac28 100644
+--- a/src/agents/embedded-agent-runner/compaction-runtime-context.test.ts
++++ b/src/agents/embedded-agent-runner/compaction-runtime-context.test.ts
+@@ -6,6 +6,8 @@ import { formatSqliteSessionFileMarker } from "../../config/sessions/legacy-sqli
+ import * as manifestModelIdNormalization from "../../plugins/manifest-model-id-normalization.js";
+ import { addSession, deleteSession } from "../bash-process-registry.js";
+ import { createProcessSessionFixture } from "../bash-process-registry.test-helpers.js";
++import { listRegisteredAgentHarnesses, registerAgentHarness } from "../harness/registry.js";
++import { restoreRegisteredAgentHarnesses } from "../harness/registry.test-support.js";
+ import {
+   configFor,
+   createPlatformAuthRoute,
+@@ -386,6 +388,63 @@ describe("compaction runtime context", () => {
+     }
+   });
+ 
++  it("uses the target provider for a separate summary instead of a registered source-only runtime", () => {
++    const original = listRegisteredAgentHarnesses();
++    const native = "fixture-native";
++    try {
++      registerAgentHarness({
++        id: native,
++        label: "Provider-owned test runtime",
++        supports: ({ provider }) =>
++          provider === native
++            ? { supported: true }
++            : { supported: false, reason: "different provider" },
++        runAttempt: async () => {
++          throw new Error("selection must not dispatch");
++        },
++      });
++      const input = {
++        config: {
++          ...configFor(native, "https://fixture.invalid/v1", {
++            agentRuntime: { id: native },
++            models: [modelDefinition("chat")],
++          }),
++          ...config("openai/gpt-5.6-sol"),
++        },
++        provider: native,
++        modelId: "chat",
++        boundHarnessRuntime: native,
++        authProfileId: "fixture-native:chat-only",
++        allowPluginNormalization: false,
++      };
++      const selected = resolveCompactionRuntimeSelection(input);
++      expect(selected.target).toMatchObject({ provider: "openai", model: "gpt-5.6-sol" });
++      expect(selected.target.authProfileId).toBeUndefined();
++      expect(selected.boundHarnessRuntime).toBeUndefined();
++      expect(selected.selectedHarnessRuntime).not.toBe(native);
++      const explicitlyShared = resolveCompactionRuntimeSelection({
++        ...input,
++        config: {
++          ...input.config,
++          ...config("openai/gpt-5.6-sol", {
++            "openai/gpt-5.6-sol": { agentRuntime: { id: native } },
++          }),
++        },
++      });
++      expect(explicitlyShared.selectedHarnessRuntime).toBe(native);
++      const locked = resolveCompactionRuntimeSelection({ ...input, modelSelectionLocked: true });
++      expect(locked.target).toMatchObject({
++        provider: native,
++        model: "chat",
++        authProfileId: input.authProfileId,
++      });
++      expect(locked.boundHarnessRuntime).toBe(native);
++      expect(locked.selectedHarnessRuntime).toBe(native);
++    } finally {
++      restoreRegisteredAgentHarnesses(original);
++    }
++  });
++
+   it("does not carry a CLI session's runtime onto a different compaction provider (#210168)", () => {
+     const selection = resolveCompactionRuntimeSelection({
+       config: {
+diff --git a/src/agents/embedded-agent-runner/compaction-runtime-preparation.ts b/src/agents/embedded-agent-runner/compaction-runtime-preparation.ts
+index ad2e82a8757..09396ec326f 100644
+--- a/src/agents/embedded-agent-runner/compaction-runtime-preparation.ts
++++ b/src/agents/embedded-agent-runner/compaction-runtime-preparation.ts
+@@ -85,6 +85,7 @@ export function resolveCompactionRuntimeSelection(params: {
+       ? normalizeOptionalAgentRuntimeId(params.boundHarnessRuntime)
+       : resolveCompatibleAgentRuntimeForProvider({
+           provider: policyProvider,
++          sourceProvider: params.provider,
+           runtime: params.boundHarnessRuntime,
+           cfg: params.config,
+         });
+diff --git a/src/agents/session-runtime-compat.ts b/src/agents/session-runtime-compat.ts
+index 0603f549e54..4fb19b0112b 100644
+--- a/src/agents/session-runtime-compat.ts
++++ b/src/agents/session-runtime-compat.ts
+@@ -53,6 +53,8 @@ export function resolvePersistedSessionRuntimeId(
+ /** Resolves a runtime id only when it can serve the selected provider. */
+ export function resolveCompatibleAgentRuntimeForProvider(params: {
+   provider?: string | null;
++  /** The original route when selecting an independent compaction model. */
++  sourceProvider?: string | null;
+   runtime?: string | null;
+   cfg?: OpenClawConfig;
+ }): string | undefined {
+@@ -67,6 +69,14 @@ export function resolveCompatibleAgentRuntimeForProvider(params: {
+   if (runtime === "codex") {
+     return provider === "codex" || provider === "openai" ? runtime : undefined;
+   }
++  const sourceProvider = params.sourceProvider?.trim().toLowerCase();
++  if (sourceProvider && sourceProvider !== provider) {
++    // Registration (including a manifest-only registration) proves existence, not support
++    // for another provider. Let its own policy select the harness unless it is a known alias.
++    return isCliRuntimeAliasForProvider({ provider, runtime, cfg: params.cfg })
++      ? runtime
++      : undefined;
++  }
+   if (getRegisteredAgentHarness(runtime)) {
+     return runtime;
+   }

@@ -20,6 +20,8 @@ It works with any LLM connected through OpenClaw because it runs locally in the 
 
 It **does not replace OpenClaw's native summarizer** and it does not decide when native compaction runs. It improves continuity, recoverability, isolation, and auditability around that process.
 
+For a working native chat that fails to compact on a separately configured summary provider, see the [optional OpenClaw 2026.12.3 host repair](host-patches/README.md). Installing or updating the hook alone does not apply this core patch.
+
 ## Stable install
 
 OpenClaw `2026.6.11` routes direct `git:` sources through its extension-plugin installer, which rejects a hook-only package. Clone the pinned release first, then install that local path:
