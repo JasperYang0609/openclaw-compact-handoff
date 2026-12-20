@@ -1,0 +1,16 @@
+{
+  "name": "openclaw-compact-handoff",
+  "version": "0.3.0-rc.3",
+  "description": "Opt-in session-bound handoff extension for OpenClaw 2026.12.15.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "repository": "github:JasperYang0609/openclaw-compact-handoff",
+  "engines": { "node": ">=24.16.0 <25 || >=26.1.0" },
+  "files": ["dist/index.js", "openclaw.plugin.json", "README.md", "LICENSE"],
+  "openclaw": {
+    "extensions": ["./dist/index.js"],
+    "install": {"minHostVersion": ">=2026.12.15"},
+    "compat": {"pluginApi": ">=2026.12.15"}
+  }
+}
