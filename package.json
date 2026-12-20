@@ -39,7 +39,7 @@
     ]
   },
   "scripts": {
-    "test": "npm run test:core && npm run test:resilience && npm run test:p1c && npm run test:authority && npm run test:canonical",
+    "test": "npm run test:core && npm run test:resilience && npm run test:p1c && npm run test:authority && npm run test:canonical && npm run test:managed",
     "test:core": "node scripts/test_compact_handoff_hook.mjs",
     "test:resilience": "node scripts/test_compact_handoff_resilience.mjs",
     "test:p1c": "node scripts/test_compact_handoff_p1c.mjs",
@@ -47,7 +47,10 @@
     "postrun:check": "node scripts/post_run_check.mjs",
     "test:ci:workflow-contract": "node scripts/test_ci_workflow_contract.mjs",
     "check:push": "npm test && npm run postrun:check && npm pack --dry-run && npm run test:ci:workflow-contract",
-    "test:canonical": "node scripts/test_canonical_session.mjs"
+    "test:canonical": "node scripts/test_canonical_session.mjs",
+    "build:plugin": "node scripts/build_plugin.mjs",
+    "test:managed": "npm run build:plugin && node --test scripts/test_managed_handoff.mjs && node scripts/test_plugin_pack.mjs && node scripts/run_sqlite_host.mjs --if-configured",
+    "test:sqlite-host": "npm run build:plugin && node scripts/run_sqlite_host.mjs"
   },
   "keywords": [
     "openclaw",
@@ -57,5 +60,8 @@
     "memory",
     "context-window",
     "llm"
-  ]
+  ],
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }

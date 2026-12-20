@@ -147,7 +147,7 @@ async function syncDirectory(dirPath: string): Promise<void> {
   }
 }
 
-async function writeFileAtomic(filePath: string, content: string): Promise<void> {
+async function writeFileAtomic(filePath: string, content: string, beforeCommit?: () => void): Promise<void> {
   const dirPath = path.dirname(filePath);
   await fs.mkdir(dirPath, { recursive: true });
   const tempPath = path.join(
@@ -161,6 +161,7 @@ async function writeFileAtomic(filePath: string, content: string): Promise<void>
     await handle.sync();
     await handle.close();
     handle = undefined;
+    beforeCommit?.();
     await fs.rename(tempPath, filePath);
     await syncDirectory(dirPath);
   } catch (error) {
@@ -293,13 +294,14 @@ async function releaseFilesystemLockClaim(
   await removeFilesystemLockIfOwned(lockPath, claim.identity);
 }
 
-async function withFilesystemLock<T>(lockPath: string, task: () => Promise<T>): Promise<T> {
+async function withFilesystemLock<T>(lockPath: string, task: () => Promise<T>, checkWait?: () => void): Promise<T> {
   await fs.mkdir(path.dirname(lockPath), { recursive: true });
   const recoveryPath = `${lockPath}.recovery`;
   const startedAt = Date.now();
   let handle: Awaited<ReturnType<typeof fs.open>> | undefined;
   let lockIdentity: FileIdentity | undefined;
   while (!handle) {
+    checkWait?.();
     if (await recoveryMarkerBlocks(recoveryPath)) {
       if (Date.now() - startedAt >= FILE_LOCK_WAIT_MS) {
         throw fileLockError("timed out waiting for compact-handoff lock recovery", "ELOCKTIMEOUT");
@@ -2618,3 +2620,9 @@ const handler = async (event: any) => {
 };
 
 export default handler;
+
+// Shared primitives only. The managed extension is a separate, tree-shaken
+// artifact and must never run this legacy hook's store locator or raw reader.
+export { withFilesystemLock as withManagedWriterLock, readBoundedRegularFile, writeFileAtomic,
+  redactSensitiveText, isRecursiveHandoffText, isNarrowSyntheticUserText,
+  classifyMessageProvenance, extractText, clipUtf16Safe };

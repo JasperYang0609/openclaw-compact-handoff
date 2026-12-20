@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Review candidate only: build the independent `plugin/` extension with public scoped SDK reads and a revalidated reset-window cursor. The existing hook pack remains a separate artifact. No registry publication or production cutover.
+- Add managed lifecycle, fault-injection, packaging and isolated SQLite integration checks. See [limitations and test evidence](SQLITE_VALIDATION.md) before attempting any upgrade. Exact general window metrics, native summary audit and real harness validation remain open.
+
 - Document and provide an optional OpenClaw 2026.12.3 core patch (with regression test) for a native chat runtime being reused on the wrong summary provider. No change to the hook package, its stable release, or its notification policy.
 
 - Synchronize canonical SQLite session reads through public SDK APIs, with bounded pagination and fail-closed identity/cursor/branch checks.
