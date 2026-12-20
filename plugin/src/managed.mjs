@@ -6,7 +6,16 @@ import {
   readBoundedRegularFile,
   writeFileAtomic,
 } from "../../hooks/compact-handoff/handler.ts";
-import { sha, natural, check, Refusal, pressure, shouldSave, readWindow } from "./snapshot.mjs";
+import {
+  sha,
+  validTag as tag,
+  natural,
+  check,
+  Refusal,
+  pressure,
+  shouldSave,
+  readWindow,
+} from "./snapshot.mjs";
 export { readWindow, pressure, shouldSave, exactWindowBytes } from "./snapshot.mjs";
 
 import { notify, observeDrain, validateBridge, projectPointer } from "./bridge.mjs";
@@ -15,8 +24,6 @@ const writer = sha(randomUUID());
 const ttl = 86_400_000,
   maxBody = 8000;
 const digest = (x) => typeof x === "string" && /^[0-9a-f]{64}$/.test(x);
-const tag = (x) =>
-  typeof x === "string" && x.length > 0 && x.length <= 512 && !/[\x00-\x20\x7f]/.test(x);
 const phases = new Set(["before", "after", "early"]);
 const invocation = (ctx, allowed, deadline) => {
   check(performance.now() < deadline, "timeout");
@@ -167,7 +174,13 @@ async function identity(ctx, ev, host, io, allowLookup = false) {
       route?.channel,
     ]),
   );
-  return { entry, workspace, bound, target: { agentId, sessionKey, sessionId } };
+  return {
+    entry,
+    countStable: reverse.entry.compactionCount === entry.compactionCount,
+    workspace,
+    bound,
+    target: { agentId, sessionKey, sessionId },
+  };
 }
 
 async function directory(workspace, bound, create) {
@@ -311,6 +324,7 @@ export function createHandoff(host) {
       return;
     if (
       kind === "after" &&
+      !parent?.deferred &&
       (!Number.isSafeInteger(ev.compactedCount) ||
         ev.compactedCount === 0 ||
         ev.compactedCount < -1)
@@ -344,7 +358,14 @@ export function createHandoff(host) {
       active();
       const bound = await identity(ctx, ev, host, io, kind === "early");
       const { entry, workspace, target } = bound;
-      if (parent) check(parent.scope === bound.bound && kind === "early", "binding-changed");
+      if (parent)
+        check(
+          parent.scope === bound.bound &&
+            (kind === "early" || (kind === "after" && parent.deferred)),
+          "binding-changed",
+        );
+      if (parent?.deferred)
+        check(bound.countStable && entry.compactionCount === parent.count, "source-changed");
       if (kind === "bootstrap") {
         const files = ctx.bootstrapFiles;
         const ptr = await io(() =>
@@ -380,8 +401,21 @@ export function createHandoff(host) {
           } catch (e) {
             if (e?.code !== "ENOENT") throw e;
           }
-          if (!prior || prior.settled || now() - prior.at >= ttl)
-            await handle("early", ev, ctx, { deadline, scope: bound.bound });
+          const deferred =
+            bound.countStable &&
+            host.takePending?.(ctx, bound.bound, entry.compactionCount) === true;
+          if (!prior || prior.settled || now() - prior.at >= ttl) {
+            // The hint is not evidence of a committed summary. Read a fresh
+            // authorized projection; no previous payload or id is transferred.
+            if (deferred)
+              await handle("after", {}, ctx, {
+                deadline,
+                scope: bound.bound,
+                deferred: true,
+                count: entry.compactionCount,
+              });
+            else await handle("early", ev, ctx, { deadline, scope: bound.bound });
+          }
         }
       }
       const writing = phases.has(kind);
@@ -408,7 +442,12 @@ export function createHandoff(host) {
       const snapshot = writing
         ? await readWindow(host.sdk, target, io, undefined, kind === "early", seen?.anchor)
         : undefined;
-      if (kind === "early" && !(budget.ratio >= 0.65) && !(snapshot.bytes >= 1_500_000)) {
+      if (
+        kind === "early" &&
+        !(budget.ratio >= 0.65) &&
+        !(snapshot.bytes >= 1_500_000) &&
+        !snapshot.provenLarge
+      ) {
         if (snapshot.bytes === undefined || budget.ratio === undefined)
           warn("insufficient-evidence");
         return;
@@ -425,6 +464,11 @@ export function createHandoff(host) {
           const persist = async (state, snap, verifyBody) => {
             const fresh = await identity(ctx, ev, host, io, kind === "early");
             check(fresh.bound === bound.bound, "binding-changed");
+            if (parent?.deferred)
+              check(
+                fresh.countStable && fresh.entry.compactionCount === parent.count,
+                "source-changed",
+              );
             if (kind === "early")
               check(
                 JSON.stringify(pressure(fresh.entry, ctx)) === JSON.stringify(budget),
@@ -437,6 +481,7 @@ export function createHandoff(host) {
             await writeFileAtomic(file, JSON.stringify(state) + "\n", active);
           };
           if (writing) {
+            if (parent?.deferred && m && !m.settled && now() - m.at < ttl) return;
             const t = now(),
               run = !parent && tag(ctx.runId) ? sha(ctx.runId) : sha("");
             // A read started before a newer commit must not win a slow race.
@@ -494,7 +539,7 @@ export function createHandoff(host) {
             const last = snapshot.continues ? (m?.early ?? {}) : {};
             let early = last;
             if (kind === "early") {
-              const choice = shouldSave(budget, snapshot.bytes, last, t);
+              const choice = shouldSave(budget, snapshot.bytes, last, t, snapshot.provenLarge);
               if (!choice.save) {
                 if (choice.reason === "insufficient-evidence") warn(choice.reason);
                 if (
@@ -551,6 +596,8 @@ export function createHandoff(host) {
               settled: false,
               warned: false,
               bytesKnown: snapshot.bytes !== undefined,
+              ...(snapshot.provenLarge ? { thresholdProven: true } : {}),
+              ...(parent?.deferred ? { observedAtPrompt: true } : {}),
               truncated: snapshot.truncated,
               ...(kind === "after" ? { summaryAudit: "summary-unavailable" } : {}),
             };

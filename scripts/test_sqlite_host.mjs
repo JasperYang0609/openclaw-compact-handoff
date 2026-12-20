@@ -47,8 +47,17 @@ for (const f of [".openclaw", ".env", "test.json", "node_modules", "work-a", "wo
 assert.equal((await fs.stat(root)).mode & 0o077, 0);
 const req = createRequire(path.join(pkg, "package.json"));
 assert.equal(req("./package.json").version, "2026.12.15");
-const load = (sub) => import(pathToFileURL(req.resolve("openclaw/plugin-sdk/" + sub)));
-const source = (name) => import(pathToFileURL(path.join(host, "src", name)));
+// Test-only fixture imports must never redirect the installed SDK.
+const tsxEntry = createRequire(path.join(host, "package.json")).resolve("tsx/esm/api");
+const { register } = await import(pathToFileURL(tsxEntry));
+const tsx = register({ namespace: "sqlite-writer", tsconfig: path.join(host, "tsconfig.json") });
+const source = (name) =>
+  tsx.import(pathToFileURL(path.join(host, "src", name)).href, import.meta.url);
+const load = (sub) => {
+  const entry = req.resolve("openclaw/plugin-sdk/" + sub);
+  assert.ok(entry.startsWith(pkg + "/dist/plugin-sdk/"));
+  return import(pathToFileURL(entry));
+};
 const workspaceA = path.join(root, "work-a"),
   workspaceB = path.join(root, "work-b");
 const a = {
@@ -443,11 +452,58 @@ try {
       warnings.every((v) => /^compact-handoff: [a-z-]+$/.test(v)),
   );
   console.log("PASS oversized, empty, denied; no stale fallback; diagnostics contain codes only");
+  stage = "reset and branch positive threshold proof";
+  runtime.setRuntimeConfigSnapshot(config);
+  const longText = "文".repeat(75000);
+  const activeLarge = (start) =>
+    Array.from({ length: 7 }, (_, i) =>
+      message("large" + i, i ? "large" + (i - 1) : start, longText, "assistant"),
+    );
+  for (const mode of ["clear", "retain", "branch"]) {
+    const large = activeLarge(mode === "clear" ? "reset" : "parent");
+    const base = [header, message("parent", null, "DISCARDED", "assistant")];
+    const events =
+      mode === "clear"
+        ? [...base, reset("parent"), ...large]
+        : mode === "retain"
+          ? [...base, ...large, reset("large6", "large0")]
+          : [
+              header,
+              message("parent", null, "shared", "assistant"),
+              message("retired", "parent", "RETIRED-BRANCH"),
+              ...large,
+            ];
+    events.push(message("last", mode === "retain" ? "reset" : "large6", user + " mode=" + mode));
+    await writer.replaceTranscriptEvents(a, events);
+    await early(a);
+    const fresh = await snapshot();
+    stageCheck(
+      fresh.m.phase === "early" &&
+        !fresh.m.bytesKnown &&
+        fresh.m.thresholdProven === true &&
+        fresh.text.includes("mode=" + mode),
+      "reset large trigger",
+    );
+    verify(fresh.text);
+  }
+  console.log(
+    "PASS low ratio, over 1.5 MB visible UTF-8 payload after clear, retained reset and branch; exact totals still unknown",
+  );
   stage = "packed bridge and cold roundtrip";
   runtime.setRuntimeConfigSnapshot(config);
   const { verifyRoundtrip } = await import("./test_sqlite_roundtrip.mjs");
   await verifyRoundtrip({
-    source, root, workspace: workspaceB, scope: b, entry, config, ext, store, writer, read, warnings,
+    source,
+    root,
+    workspace: workspaceB,
+    scope: b,
+    entry,
+    config,
+    ext,
+    store,
+    writer,
+    read,
+    warnings,
   });
   assert.ok(!prohibited.test(JSON.stringify(warnings)));
   final = true;
@@ -472,6 +528,7 @@ try {
   try {
     if (closeFixture) {
       await closeFixture();
+      await tsx.unregister();
       console.log("fixture handles closed");
     }
   } catch {

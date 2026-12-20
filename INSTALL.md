@@ -1,5 +1,30 @@
 # Installation and Operations Guide
 
+## 公版 0.3.0-rc.3：全新隔離環境
+
+這是原作者維護的一份預先建置外掛，**尚不是正式升級**。只在獨立測試環境使用合成資料，不連正式 Gateway、不共用工作區、外掛、帳號、資料庫或憑證。本次實測為 macOS、OpenClaw 2026.12.15、Node 24.22.3。有其他版本、舊 hook、既有外掛、客製版或不確定目前操作環境時，請先停止。
+
+1. 先核對 `openclaw --version`、`node --version`、`openclaw plugins list` 和 `openclaw hooks list`。確定是空白測試環境，且沒有同名項目。請先審閱[固定的五檔成品](https://github.com/JasperYang0609/openclaw-compact-handoff/tree/0802f0c6ac50caf816615a694a5f4d697aea7cd2)與[逐檔 SHA-256](plugin/preview.json)。
+2. 在可互動的終端機執行以下一行。安裝器需要連到 GitHub；來源審閱及對話讀取同意須本人確認。若要求額外權限、覆蓋、重啟或遇到政策拒絕，停下查明，不加強制參數、不改設定。不要安裝原始碼根目錄、執行舊版 hook 指令或複製舊索引。
+
+```sh
+openclaw plugins install git:github.com/JasperYang0609/openclaw-compact-handoff@0802f0c6ac50caf816615a694a5f4d697aea7cd2
+```
+
+3. 執行 `openclaw plugins inspect compact-handoff --runtime --json`。核對 Git 來源與完整提交、版本 `0.3.0-rc.3`、已啟用且載入、讀取授權、6 個 typed hooks、2 個內部事件及零診斷。只在本機檢查，不公開完整輸出。這不是實際 Gateway 或模型壓縮測試。
+4. `openclaw plugins update compact-handoff --dry-run` 可預覽受管更新。這次固定完整提交，不會自動追蹤新版本。下一版須另核對核准的版本和回退方式；不要以重新安裝覆蓋舊版。
+
+**正常運作範圍：** 安裝同意可在宿主已做讀取授權檢查的提示回呼使用。壓縮通知不等於讀取授權；提示階段只讀當下仍可見、身分相符的紀錄。若前後兩次已授權提示觀察到同一會話壓縮計數增加，也可重新讀取。第一筆計數、資料不足、權限拒絕或換會話都不能據此取回舊內容。沒有額外明示授權時，不會從壓縮通知直接抓正文。若原本已有額外明示授權，才可使用直接壓縮保存和獨立專案指標。不要為了補足功能擴權。舊 JSONL 僅能由宿主依核准流程另行遷移，外掛不自行讀取或遷移。
+
+**停止及回退：** 在確認是該測試環境及該版本後，先用 `openclaw plugins disable compact-handoff` 停用並檢查。`openclaw plugins uninstall compact-handoff --dry-run` 只預覽，實際移除須先核准。保留資料、原始安裝物、設定差異與私有狀態；不刪交接檔或資料庫。舊版應在隔離副本另行演練，不同時啟用兩種讀取器。公開舊版的回退紀錄不能證明任何客製版可回退。詳見[驗收說明](SQLITE_VALIDATION.md)。
+
+## Historical root hook v0.2.0 only
+
+The remaining sections describe the old hook. Do **not** run them to install, upgrade or roll back the managed preview. No restart or change to safeguards is part of preview installation.
+
+<details>
+<summary>Show old hook instructions</summary>
+
 This guide is for human operators and AI assistants installing **OpenClaw Compact Handoff v0.2.0**.
 
 ## Prerequisites
@@ -242,3 +267,5 @@ Remaining issue: none | exact blocker
 ```
 
 A timeout, copied file, or zero-byte output is not proof of success.
+
+</details>

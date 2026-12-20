@@ -2,7 +2,13 @@
 
 This file is the authoritative automation guide for this repository.
 
-## Goal
+## Select the distribution first
+
+This source branch contains two distinct package roots. For the **managed 0.3.0-rc.3 preview**, use only the five-file commit pinned in `plugin/preview.json`, after operator review in a fresh synthetic profile. Follow the first section of `INSTALL.md` and `SQLITE_VALIDATION.md`. Never install the source branch, run a hook enablement, override policy, set new grants, replace a fork, restart a Gateway or import private data for this preview. Stop on an existing installation, unsupported host, unclear identity or missing consent. A Git update preview is not approval to update. A successful CLI inspection does not close native compaction gates.
+
+For source changes, preserve the verification procedure below and run the separate host gate for release evidence. Rebuild and compare all five files before publishing any new pinned installer. Never promote a candidate as stable with open gates. The legacy instructions below apply **only** to the explicitly selected old hook, never to a managed installation.
+
+## Legacy hook goal (v0.2.0 only)
 
 Install **OpenClaw Compact Handoff v0.2.0** as an OpenClaw-managed hook pack, enable it, restart the Gateway once, and prove that both the hook and Gateway are healthy.
 

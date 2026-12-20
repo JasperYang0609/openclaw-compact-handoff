@@ -2,7 +2,7 @@
   "id": "compact-handoff",
   "name": "Compact Handoff",
   "description": "Bounded local handoff using the host's scoped visible-message projection.",
-  "version": "0.3.0-rc.2",
+  "version": "0.3.0-rc.3",
   "activation": { "onStartup": true },
   "contracts": { "conversationAccess": ["read"] },
   "configSchema": { "type": "object", "additionalProperties": false, "properties": {} }

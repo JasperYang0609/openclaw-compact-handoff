@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Managed extension 0.3.0-rc.3 (isolated public preview)
+
+- Provide a pinned five-file Git install target, separately rebuilt and compared in source CI. Do not install the root hook or replace a customized copy.
+- Accept ordinary installer consent only on authorized host callbacks. Enforce explicit denial, retirement and hook-conflict checks. Ungated notifications cannot borrow prompt access. Re-read visible evidence on an eligible next prompt; a same-binding accounting increase can cover an incomplete notification.
+- Support a conservative 1,500,000-byte threshold proof after reset or branch changes without reporting an exact byte count. Historical size alone is not evidence.
+- Add real CLI and hook runner coverage for a migrated synthetic session, withdrawal, complete input, same-run success, replay prevention and pinned update preview. Native summary auditing and live manual/automatic harness validation remain open.
+
 ### Managed extension 0.3.0-rc.2 (review only)
 
 - Reject private session keys before lookup. When an early notification was missed, a permitted prompt build can take a bounded snapshot. Keep the project reference independent of transcript injection.

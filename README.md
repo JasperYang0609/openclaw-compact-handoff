@@ -1,6 +1,25 @@
 # OpenClaw Compact Handoff
 
-> **SQLite review branch — not a production update.** `plugin/` is a separate, opt-in 0.3.0-rc.2 extension for OpenClaw 2026.12.15. It adds scoped SQLite reads, prompt confirmation and bounded warnings. It cannot certify general reset-window sizes or audit an unavailable native summary. The root package and the installation instructions below are for the older hook pack. Do not install this branch, overwrite another distribution, reuse its pending state, or run both implementations. See the [validation report and release blockers](SQLITE_VALIDATION.md).
+**公版測試版 0.3.0-rc.3｜限 OpenClaw 2026.12.15 的隔離測試環境。** 不必自己編譯、改原始碼或手填權限。請先確認沒有舊版或客製版，檢查來源與讀取對話的要求，再由官方安裝器互動確認。不要裝到正式環境。這個原始碼分支的根目錄仍是舊 hook，**不是**公版安裝包。
+
+```sh
+openclaw plugins install git:github.com/JasperYang0609/openclaw-compact-handoff@0802f0c6ac50caf816615a694a5f4d697aea7cd2
+```
+
+[繁中安裝與回退說明](INSTALL.md) · [五檔安裝成品](https://github.com/JasperYang0609/openclaw-compact-handoff/tree/0802f0c6ac50caf816615a694a5f4d697aea7cd2) · [驗收與尚未通過的項目](SQLITE_VALIDATION.md)
+
+## Managed preview — not a stable upgrade
+
+Use the command above **only** in a fresh, disposable profile with synthetic conversations and no existing hook, fork or managed copy. Review the pinned Git source and conversation-read request. Do not force replacement or change permissions to get past a refusal. Installing this source branch or the repository root selects the wrong package. The stable tag is still the older four-event hook, not a SQLite upgrade.
+
+One upstream extension uses the host's current, scoped transcript. A permitted prompt can capture early evidence or recover currently visible history after a compaction signal. It never opens an old JSONL file, changes the compaction threshold, calls a model or installs a context engine. Same-session injection requires fresh binding and visible-prefix checks. One complete envelope in model input plus successful end of the same run confirms handoff; not delivery or comprehension. Local redacted files are still sensitive plaintext.
+
+Not certified: all reset-window sizes, native summary/commit audit, cross-ID continuity, live built-in or Codex compaction, other host versions, or upgrades of third-party forks. Read the [package notes](plugin/README.md) and [security review](SECURITY_DELTA_SQLITE.md). [Preview fingerprints](plugin/preview.json) are checked against the rebuild by branch CI. The real host gate is separate.
+
+## Legacy reference — not the managed preview
+
+<details>
+<summary>Historical root hook instructions and limitations (not for rc.3)</summary>
 
 [![CI](https://github.com/JasperYang0609/openclaw-compact-handoff/actions/workflows/ci.yml/badge.svg)](https://github.com/JasperYang0609/openclaw-compact-handoff/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -165,3 +184,5 @@ Legacy JSONL-only agents retain the existing authoritative-store checks.
 Canonical reads are bounded to 16 pages, 32 MiB scanned and five seconds; the
 retained tail remains at most 2 MiB. Bootstrap requires the same session and
 canonical cursor digest. This source sync does not install or activate a hook.
+
+</details>

@@ -1,0 +1,12 @@
+{
+  "version": "0.3.0-rc.3",
+  "commit": "0802f0c6ac50caf816615a694a5f4d697aea7cd2",
+  "tree": "7c24f7131a4439c281e611212d44427ede5f6ad3",
+  "sha256": {
+    "LICENSE": "3fcfdf463af663348dabfe07fb6557512b2f48225dc5d652e0d09c2b474f4d79",
+    "README.md": "0e56834d02639c365495c58344e065f6c0b3b33236a935d03b6719ee37104726",
+    "dist/index.js": "b63dbbad5ab99eeb73ce3d42ae16b6444deb4d3d75057998cb516bb38b24dcaf",
+    "openclaw.plugin.json": "05707300343127fd883ea873ce000fd0e989dbde266bc24a451c16923b273781",
+    "package.json": "333c7b3be40f104d1edebf69a0c06d2153a1b30b471a0295ad8f873e0b7dac8b"
+  }
+}

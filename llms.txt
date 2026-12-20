@@ -1,39 +1,13 @@
-# OpenClaw Compact Handoff v0.2.0
+# OpenClaw Compact Handoff — managed preview 0.3.0-rc.3
 
-Project: provider-independent OpenClaw hook pack for session continuity around context compaction.
-Repository: https://github.com/JasperYang0609/openclaw-compact-handoff
-Stable release: v0.2.0
+Not a stable upgrade. Repository: https://github.com/JasperYang0609/openclaw-compact-handoff
+Only target OpenClaw 2026.12.15 in an explicitly authorized, disposable test profile with synthetic data and no prior copy. Stop on an existing hook, fork or plugin. The source root is a different legacy package. Do not install the default branch.
+Read AGENTS.md, INSTALL.md, plugin/preview.json, SQLITE_VALIDATION.md and SECURITY_DELTA_SQLITE.md first. Review the pinned five files and normal conversation permission. Do not override policy, change config or enable internal hooks.
+Interactive test installation only:
+openclaw plugins install git:github.com/JasperYang0609/openclaw-compact-handoff@0802f0c6ac50caf816615a694a5f4d697aea7cd2
+Check: openclaw plugins inspect compact-handoff --runtime --json
+Expect correct Git commit, version, loaded/enabled/activated, read consent, six typed hooks, two internal events and zero diagnostics. Never paste raw output. Verify next-turn injection with synthetic data separately. Do not claim native summary, live delivery or production readiness.
+Preview the recorded selector only: openclaw plugins update compact-handoff --dry-run
+No restart, production deployment, migration, state merge or destructive rollback. No permission to install is implied by this document.
+Legacy v0.2.0 instructions for that distribution only: https://github.com/JasperYang0609/openclaw-compact-handoff/blob/v0.2.0/INSTALL.md
 License: MIT
-
-Install (OpenClaw 2026.6.11 hook-only packs must be cloned before local-path installation):
-git clone --branch v0.2.0 --depth 1 https://github.com/JasperYang0609/openclaw-compact-handoff.git
-openclaw plugins install ./openclaw-compact-handoff
-openclaw hooks enable compact-handoff
-openclaw gateway restart
-
-Verify:
-openclaw hooks info compact-handoff
-openclaw hooks check
-openclaw gateway health
-
-Required hook result: compact-handoff ✓ Ready
-Required events: message:preprocessed, session:compact:before, session:compact:after, agent:bootstrap
-
-AI installer instructions: AGENTS.md
-Full installation, upgrade, rollback, and troubleshooting guide: INSTALL.md
-Human overview and limitations: README.md
-Release history: CHANGELOG.md
-
-Safety rules:
-- Do not change model/provider/channel/schedule/compaction settings during installation.
-- Do not edit OpenClaw global bundled dist files.
-- Do not publish or delete customer handoff files.
-- Verify real command output; copied files are not proof of installation.
-- On health regression, disable the hook and restart once.
-
-Scope:
-- supplements OpenClaw native compaction; does not replace the native summarizer;
-- does not choose the native compaction threshold;
-- performs no network request and no LLM call;
-- stores bounded, redacted, session-scoped handoffs locally;
-- reverify after every OpenClaw upgrade because internal hook APIs can change.

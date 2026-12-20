@@ -35,6 +35,26 @@ for (const folder of [host, runtime]) {
     "2026.12.15",
   );
 }
+// A shared host worker pool can start a TypeScript fixture worker through
+// dist/infra/runtime-worker-loader.js. Only the prepared test checkout has
+// its development loader. Never add it to the operator's installation. Use
+// the checkout's *compiled* host for the writer/maintenance process, and the
+// installed CLI and public SDK for the separate installation/readback process.
+assert.notEqual(host, runtime, "supply an independent, matching installed package");
+const scripts = (await fs.readdir(path.join(runtime, "dist"), { recursive: true })).filter((name) =>
+  name.endsWith(".js"),
+);
+assert.ok(
+  scripts.includes("infra/runtime-worker-loader.js") &&
+    scripts.includes("plugin-sdk/session-store-runtime.js"),
+);
+for (const file of scripts) {
+  const payload = await fs.readFile(path.join(runtime, "dist", file));
+  assert.ok(payload.equals(await fs.readFile(path.join(host, "dist", file))), "host dist mismatch");
+}
+console.log(
+  `PASS ${scripts.length} installed JS files matched compiled host fixture; no global SDK alias`,
+);
 const loader = await fs.realpath(path.join(host, "node_modules/tsx/dist/loader.mjs"));
 const npm = await fs.realpath(process.env.npm_execpath);
 const root = await fs.mkdtemp("/private/tmp/ch-synthetic-");
@@ -101,15 +121,14 @@ try {
   assert.equal(await fs.readFile(sentinel, "utf8"), "not accessible");
   const result = spawnSync(
     "/usr/bin/sandbox-exec",
-    [
-      "-p",
-      policy,
-      process.execPath,
-      "--import",
-      loader,
-      path.join(project, "scripts/test_sqlite_host.mjs"),
-    ],
-    { cwd: root, env, encoding: "utf8", timeout: 180000, maxBuffer: 2 * 1024 * 1024 },
+    ["-p", policy, process.execPath, path.join(project, "scripts/test_sqlite_host.mjs")],
+    {
+      cwd: root,
+      env: { ...env, HOST_PACKAGE: host },
+      encoding: "utf8",
+      timeout: 180000,
+      maxBuffer: 2 * 1024 * 1024,
+    },
   );
   for (const line of (result.stdout + "\n" + result.stderr).split("\n")) {
     if (
@@ -129,6 +148,64 @@ try {
       result.error?.code ?? result.signal ?? result.status,
     );
     process.exitCode = 1;
+  } else {
+    // The CLI's spawn broker uses a private Unix socket. No external network,
+    // operator state, user config or other sockets enter the install fixture.
+    const dir = path.join(root, "public");
+    await fs.mkdir(dir, { mode: 0o700 });
+    const cliEnv = {
+      ...env,
+      HOME: dir,
+      OPENCLAW_HOME: dir,
+      TMPDIR: dir,
+      XDG_CONFIG_HOME: dir,
+      CH_TEST_ROOT: dir,
+      OPENCLAW_CONFIG_PATH: path.join(dir, "test.json"),
+      OPENCLAW_STATE_DIR: path.join(dir, ".openclaw"),
+      npm_config_cache: path.join(dir, "cache"),
+      npm_config_userconfig: path.join(dir, ".npmrc"),
+    };
+    // The Git installer may prefer the npm shipped with its Node binary
+    // over npm_execpath. Only the CLI fixture needs that package, read-only.
+    const nodeNpm = path.resolve(path.dirname(process.execPath), "../lib/node_modules/npm");
+    const npmDir = await fs.realpath(nodeNpm).catch((err) => {
+      if (err.code !== "ENOENT") throw err;
+    });
+    if (npmDir) {
+      assert.equal(npmDir, nodeNpm);
+      assert.equal(
+        JSON.parse(await fs.readFile(path.join(npmDir, "package.json"), "utf8")).name,
+        "npm",
+      );
+    }
+    const cliPolicy =
+      policy +
+      (npmDir ? `(allow file-read-data (subpath ${JSON.stringify(npmDir)}))` : "") +
+      `(allow network* (local unix-socket (subpath "${dir}")) (remote unix-socket (subpath "${dir}")))`;
+    const install = spawnSync(
+      "/usr/bin/sandbox-exec",
+      ["-p", cliPolicy, process.execPath, path.join(project, "scripts/test_public_profile.mjs")],
+      { cwd: dir, env: cliEnv, encoding: "utf8", timeout: 180000, maxBuffer: 2 * 1024 * 1024 },
+    );
+    for (const line of ((install.stdout ?? "") + "\n" + (install.stderr ?? "")).split("\n"))
+      if (/^(?:verified package [\da-f]{64}$|PASS |FAIL stage=)/.test(line))
+        console.log(line.slice(0, 190));
+    const wanted = result.stdout.match(/verified package [\da-f]{64}/)?.[0];
+    if (
+      install.status !== 0 ||
+      !wanted ||
+      !install.stdout?.includes(wanted) ||
+      !install.stdout?.includes("PASS tracked Git update preview") ||
+      !install.stdout?.includes("PASS synthetic accounting:") ||
+      !install.stdout?.includes("PASS installed non-engine observer:") ||
+      !install.stdout?.includes("PASS migrated session deletion and readback 1 of 1")
+    ) {
+      console.error(
+        "BLOCKED: isolated public installation or replay failed",
+        install.error?.code ?? install.signal ?? install.status,
+      );
+      process.exitCode = 1;
+    }
   }
 } finally {
   await fs.rm(probe, { recursive: true, force: true });

@@ -9,6 +9,14 @@ import {
 } from "../../hooks/compact-handoff/handler.ts";
 
 export const sha = (x) => createHash("sha256").update(x).digest("hex");
+export const validTag = (x) => {
+  if (typeof x !== "string" || x.length === 0 || x.length > 512) return false;
+  for (let i = 0; i < x.length; i++) {
+    const n = x.charCodeAt(i);
+    if (n <= 32 || n === 127) return false;
+  }
+  return true;
+};
 export const natural = (x) => Number.isSafeInteger(x) && x >= 0;
 export const check = (ok, reason = "invalid-source") => {
   if (!ok) throw new Refusal(reason);
@@ -79,9 +87,10 @@ export function exactWindowBytes(a, b, rows, wire) {
     return undefined;
   return a.sizeBytes - (rows - 1);
 }
-export function shouldSave(p, bytes, last = {}, now = Date.now()) {
+export function shouldSave(p, bytes, last = {}, now = Date.now(), provenLarge = false) {
   const ratioHit = p.ratio >= 0.65,
-    byteHit = natural(bytes) && bytes >= 1_500_000;
+    byteHit =
+      (natural(bytes) && bytes >= 1_500_000) || (bytes === undefined && provenLarge === true);
   const bucket = p.ratio >= 0.75 ? "high" : "soft";
   if (!ratioHit && !byteHit)
     return {
@@ -181,6 +190,20 @@ function evidence(row) {
   return clipped ? { role, text: clipped } : undefined;
 }
 
+// In a *complete* reset-window projection, the exact UTF-8 payload of
+// distinct string values is a lower bound on their enclosing JSON events.
+// No attribution for generated fields, headers, hidden rows or unknown shapes.
+// This is never a size estimate. We require the independently reported page
+// costs (minus separators) AND stable history stats to corroborate the bound.
+function literalBytes(message) {
+  const c = message.content;
+  if (typeof c === "string") return Buffer.byteLength(c);
+  if (!Array.isArray(c)) return 0;
+  let n = 0;
+  for (const part of c)
+    if (part?.type === "text" && typeof part.text === "string") n += Buffer.byteLength(part.text);
+  return n;
+}
 // Kept in RAM only. Persist a digest, never the cursor, prompt, source ID or
 // raw SDK page. On the next turn re-drain exactly the recorded prefix. This
 // allows a genuine append without accepting a reset, rewrite or moved anchor.
@@ -207,7 +230,10 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
     duplicate = false,
     truncated = false,
     continues = false;
-  let rawTail = 0;
+  let rawTail = 0,
+    literal = 0,
+    contiguous = true,
+    pageProof = true;
   if (prefix)
     check(
       natural(prefix.count) && prefix.count > 0 && prefix.count <= maxRows,
@@ -260,7 +286,8 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
     wire += p.serializedBytes;
     check(wire <= scanLimit, "scan-budget");
     check(p.entries.length > 0 || (!cursor && !p.hasMore && !p.serializedBytes), "cursor-stalled");
-    const before = seen.size;
+    const before = seen.size,
+      priorLiteral = literal;
     for (const row of p.entries) {
       check(
         typeof row?.entryId === "string" &&
@@ -282,7 +309,9 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
         continue;
       }
       check(!seen.size || row.seq > at, "order");
+      if (seen.size && row.seq !== at + 1) contiguous = false;
       at = row.seq;
+      if (measure) literal += literalBytes(row.message);
       seen.set(row.entryId, digest);
       hash.update(digest);
       rawTail += cost;
@@ -306,6 +335,7 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
       }
     }
     check(!p.entries.length || p.serializedBytes > 0, "invalid-page");
+    if (p.serializedBytes - p.entries.length < literal - priorLiteral) pageProof = false;
     check(!p.hasMore || (cursor !== p.cursor && seen.size > before), "cursor-stalled");
     cursor = p.cursor;
     if (previous && seen.size === previous.count)
@@ -324,6 +354,28 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
   const tail = await stats();
   const bytes =
     duplicate || at !== seen.size ? undefined : exactWindowBytes(head, tail, seen.size, wire);
+  const provenLarge = !!(
+    measure &&
+    !prefix &&
+    !duplicate &&
+    contiguous &&
+    pageProof &&
+    bytes === undefined &&
+    literal >= 1_500_000 &&
+    wire - seen.size >= literal &&
+    head &&
+    tail &&
+    natural(head.eventCount) &&
+    head.eventCount >= at &&
+    natural(head.maxSeq) &&
+    // Visible ordinals are one-based. The history may start at zero.
+    at - 1 <= head.maxSeq &&
+    natural(head.sizeBytes) &&
+    head.sizeBytes >= wire - 1 &&
+    ["eventCount", "maxSeq", "sizeBytes", "lastMutationAtMs", "lastObservedMutationAtMs"].every(
+      (k) => head[k] === tail[k],
+    )
+  );
   const fence = async () => {
     const p = await io(() =>
       sdk.readSessionTranscriptVisibleMessageDelta({
@@ -345,5 +397,5 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
     );
     check(prefix || (!p.hasMore && !p.requiredBytes), "source-appended");
   };
-  return { messages, bytes, anchor, fence, truncated, continues };
+  return { messages, bytes, provenLarge, anchor, fence, truncated, continues };
 }
