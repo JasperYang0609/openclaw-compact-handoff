@@ -41,6 +41,7 @@ export default definePluginEntry({
     const storeLocator = (agentId) =>
       api.runtime.agent.session.resolveStorePath(cfg()?.session?.store, { agentId });
     const handle = createHandoff({
+      hookApi: api,
       sdk: {
         getSessionEntryAsync: (q) => api.runtime.agent.session.getSessionEntryAsync(q),
         getSessionEntryByIdAsync: (q) => api.runtime.agent.session.getSessionEntryByIdAsync(q),
@@ -91,8 +92,8 @@ export default definePluginEntry({
     api.registerHook(
       ["message:preprocessed", "agent:bootstrap"],
       async (event) => {
-        if (event.type === "agent" && event.action === "bootstrap") return handle("bootstrap");
-        if (event.type !== "message" || event.action !== "preprocessed") return;
+        const bootstrap = event.type === "agent" && event.action === "bootstrap";
+        if (!bootstrap && (event.type !== "message" || event.action !== "preprocessed")) return;
         try {
           if (!allowed()) return;
           const sessionKey = event.sessionKey,
@@ -100,14 +101,18 @@ export default definePluginEntry({
           const agentId = resolveSessionAgentIdStrict({ config: cfg(), sessionKey });
           if (ctx.agentId !== undefined && ctx.agentId !== agentId) return;
           if (ctx.sessionKey !== undefined && ctx.sessionKey !== sessionKey) return;
-          return await handle("early", {}, { ...ctx, sessionKey, agentId });
+          return await handle(
+            bootstrap ? "bootstrap" : "early",
+            {},
+            { ...ctx, sessionKey, agentId },
+          );
         } catch {
           api.logger.warn("compact-handoff: unresolved-scope");
         }
       },
       {
         name: "compact-handoff:continuity",
-        description: "Preprocessed pressure and non-injecting bootstrap observation.",
+        description: "Preprocessed pressure and independent project recovery reference.",
       },
     );
   },

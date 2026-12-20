@@ -443,6 +443,13 @@ try {
       warnings.every((v) => /^compact-handoff: [a-z-]+$/.test(v)),
   );
   console.log("PASS oversized, empty, denied; no stale fallback; diagnostics contain codes only");
+  stage = "packed bridge and cold roundtrip";
+  runtime.setRuntimeConfigSnapshot(config);
+  const { verifyRoundtrip } = await import("./test_sqlite_roundtrip.mjs");
+  await verifyRoundtrip({
+    source, root, workspace: workspaceB, scope: b, entry, config, ext, store, writer, read, warnings,
+  });
+  assert.ok(!prohibited.test(JSON.stringify(warnings)));
   final = true;
 } catch (e) {
   console.error(

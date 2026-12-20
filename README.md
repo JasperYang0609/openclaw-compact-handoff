@@ -1,6 +1,6 @@
 # OpenClaw Compact Handoff
 
-> **SQLite review branch — not a production update.** `plugin/` is a separate, opt-in 0.3.0-rc.1 extension built for testing against OpenClaw 2026.12.15. The root package and the installation instructions below are for the older hook pack. Do not overwrite another distribution or run both implementations. See the [validation report and release blockers](SQLITE_VALIDATION.md).
+> **SQLite review branch — not a production update.** `plugin/` is a separate, opt-in 0.3.0-rc.2 extension for OpenClaw 2026.12.15. It adds scoped SQLite reads, prompt confirmation and bounded warnings. It cannot certify general reset-window sizes or audit an unavailable native summary. The root package and the installation instructions below are for the older hook pack. Do not install this branch, overwrite another distribution, reuse its pending state, or run both implementations. See the [validation report and release blockers](SQLITE_VALIDATION.md).
 
 [![CI](https://github.com/JasperYang0609/openclaw-compact-handoff/actions/workflows/ci.yml/badge.svg)](https://github.com/JasperYang0609/openclaw-compact-handoff/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)

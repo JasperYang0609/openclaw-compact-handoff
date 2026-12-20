@@ -9,6 +9,8 @@ import {
 import { sha, natural, check, Refusal, pressure, shouldSave, readWindow } from "./snapshot.mjs";
 export { readWindow, pressure, shouldSave, exactWindowBytes } from "./snapshot.mjs";
 
+import { notify, observeDrain, validateBridge, projectPointer } from "./bridge.mjs";
+
 const writer = sha(randomUUID());
 const ttl = 86_400_000,
   maxBody = 8000;
@@ -66,6 +68,7 @@ async function identity(ctx, ev, host, io, allowLookup = false) {
   check(
     /^[a-z0-9][a-z0-9_-]{0,63}$/.test(agentId ?? "") &&
       tag(sessionKey) &&
+      !/(?:^|:)incognito(?:$|:|-)/i.test(sessionKey) &&
       sessionKey.startsWith(`agent:${agentId}:`),
     "scope",
   );
@@ -239,6 +242,7 @@ async function manifest(file, bound) {
       ),
     "invalid-state",
   );
+  validateBridge(m);
   return m;
 }
 function render(snap, phase) {
@@ -295,10 +299,16 @@ const warnings = new Set([
 ]);
 export function createHandoff(host) {
   const now = host.now ?? Date.now;
-  return async function handle(kind, ev = {}, ctx = {}) {
-    // The prompt hook is the sole injection channel. Neither preparation nor
-    // bootstrap reads evidence or mutates the prompt/queued system context.
-    if (kind === "prepare" || kind === "bootstrap") return;
+  return async function handle(kind, ev = {}, ctx = {}, parent) {
+    // The prompt hook is the sole handoff injector. Preparation only observes
+    // warning receipts; bootstrap can supply an independent project reference.
+    if (kind === "prepare" && (!Array.isArray(ev.queuedInjections) || !ev.queuedInjections.length))
+      return;
+    if (
+      kind === "bootstrap" &&
+      (!Array.isArray(ctx.bootstrapFiles) || !ctx.workspaceDir || !ctx.sessionId)
+    )
+      return;
     if (
       kind === "after" &&
       (!Number.isSafeInteger(ev.compactedCount) ||
@@ -317,9 +327,10 @@ export function createHandoff(host) {
         (ev.continuity && ev.continuity.history !== "included"))
     )
       return;
-    if (!phases.has(kind) && !["prompt", "input", "end"].includes(kind)) return;
+    if (!phases.has(kind) && !["prompt", "input", "end", "bootstrap", "prepare"].includes(kind))
+      return;
     const started = performance.timeOrigin + performance.now();
-    const deadline = performance.now() + (host.deadlineMs ?? 4500);
+    const deadline = parent?.deadline ?? performance.now() + (host.deadlineMs ?? 4500);
     const active = () => invocation(ctx, host.allowed, deadline);
     const io = boundedIO(active, deadline);
     const warn = (reason) => {
@@ -333,6 +344,46 @@ export function createHandoff(host) {
       active();
       const bound = await identity(ctx, ev, host, io, kind === "early");
       const { entry, workspace, target } = bound;
+      if (parent) check(parent.scope === bound.bound && kind === "early", "binding-changed");
+      if (kind === "bootstrap") {
+        const files = ctx.bootstrapFiles;
+        const ptr = await io(() =>
+          projectPointer(workspace, target.sessionKey, ctx.activeProjectKeys),
+        );
+        if (!ptr || files !== ctx.bootstrapFiles) return;
+        const fresh = await identity(ctx, ev, host, io);
+        check(fresh.bound === bound.bound, "binding-changed");
+        active();
+        if (
+          files === ctx.bootstrapFiles &&
+          !files.some((x) => x?.name === ptr.name || x?.path === ptr.path)
+        )
+          files.push(ptr);
+        return;
+      }
+      if (kind === "prompt") {
+        runHash(ev, ctx);
+        if (
+          [ev.prompt, ev.systemPrompt].some(
+            (x) => typeof x === "string" && /<compact-handoff(?:-bootstrap)?(?:\s|>)/i.test(x),
+          )
+        )
+          return;
+        // An awaited prompt build can precede a lossy internal notification.
+        // Never replace an in-flight generation or repeat a failed SDK read
+        // via a second source. Share this hook's deadline and scope.
+        if (typeof ev.prompt === "string" && Array.isArray(ev.messages)) {
+          let prior;
+          try {
+            const d = await directory(workspace, bound.bound, false);
+            prior = await manifest(path.join(d, "index.json"), bound.bound);
+          } catch (e) {
+            if (e?.code !== "ENOENT") throw e;
+          }
+          if (!prior || prior.settled || now() - prior.at >= ttl)
+            await handle("early", ev, ctx, { deadline, scope: bound.bound });
+        }
+      }
       const writing = phases.has(kind);
       const budget = pressure(entry, ctx);
       // A cheap upper bound below the byte threshold is only a reason to skip,
@@ -387,7 +438,7 @@ export function createHandoff(host) {
           };
           if (writing) {
             const t = now(),
-              run = tag(ctx.runId) ? sha(ctx.runId) : sha("");
+              run = !parent && tag(ctx.runId) ? sha(ctx.runId) : sha("");
             // A read started before a newer commit must not win a slow race.
             if (
               m &&
@@ -425,6 +476,19 @@ export function createHandoff(host) {
               t >= m.at &&
               t - m.at < ttl &&
               m.anchor.cursorHash === snapshot.anchor.cursorHash
+            )
+              return;
+            if (
+              kind === "early" &&
+              m &&
+              !m.settled &&
+              t >= m.at &&
+              t - m.at < ttl &&
+              (parent ||
+                (snapshot.continues &&
+                  m.attempts.length > 0 &&
+                  (!m.warned ||
+                    (m.notice && m.notice.nextTurnInjectionStatus !== "drained-for-turn"))))
             )
               return;
             const last = snapshot.continues ? (m?.early ?? {}) : {};
@@ -509,53 +573,105 @@ export function createHandoff(host) {
               await fs.unlink(path.join(dir, item.id + ".md")).catch(() => {});
             return;
           }
-          if (!m || m.settled || m.warned || now() < m.at || now() - m.at >= ttl) return;
-          const run = runHash(ev, ctx);
+          if (!m || m.settled || now() < m.at || now() - m.at >= ttl) return;
+          const run = runHash(ev, ctx),
+            current = m.attempts.at(-1);
           if (run === m.originRun) return;
-          const current = m.attempts.at(-1);
-          if (kind === "prompt" && m.attempts.some((a) => a.run === run)) return;
-          if (kind !== "prompt" && (current?.run !== run || current.ended)) return;
+          if (kind === "prepare" && (!m.warned || !observeDrain(m, ev))) return;
+          if (m.warned && kind !== "prompt" && kind !== "prepare") return;
+          if (kind === "input" || kind === "end") {
+            if (current?.run !== run || (current.ended && (kind === "end" || !current.success)))
+              return;
+          }
+          const rebuild = kind === "prompt" && m.attempts.some((a) => a.run === run);
+          const build =
+            typeof ev.prompt === "string" && Array.isArray(ev.messages)
+              ? sha(ev.prompt)
+              : undefined;
+          if (
+            rebuild &&
+            (!build ||
+              current.run !== run ||
+              current.ended ||
+              current.confirmed ||
+              current.build === build)
+          )
+            return;
+          if (
+            kind === "prompt" &&
+            !m.warned &&
+            !rebuild &&
+            current &&
+            !current.ended &&
+            now() - (current.at ?? m.at) < 120000
+          )
+            return;
           const snap = await readWindow(host.sdk, target, io, m.anchor);
           const body = (
             await readBoundedRegularFile(path.join(dir, m.generation + ".md"), maxBody * 4)
           ).text;
           check(sha(body) === m.bodyHash && render(snap, m.phase) === body, "archive-integrity");
           const text = envelope(m, run, body);
-          check(text.length <= 10000, "prompt-budget");
-          let terminal = false;
+          check(text.length <= 8500, "prompt-budget");
+          const route = () =>
+            notify({
+              m,
+              run,
+              runId: ctx.runId ?? ev.runId,
+              api: host.hookApi,
+              target,
+              io,
+              warn,
+              persist: () => persist(m, snap),
+              remaining: () => Math.min(ttl, m.at + ttl - now()),
+              checkScope: async () => {
+                active();
+                check(now() >= m.at && now() - m.at < ttl, "timeout");
+                const fresh = await identity(ctx, ev, host, io);
+                check(fresh.bound === bound.bound, "binding-changed");
+                await snap.fence();
+                active();
+              },
+            });
           if (kind === "prompt") {
-            if (m.attempts.length >= 2) terminal = true;
-            else {
-              if (
-                [ev.prompt, ev.systemPrompt].some(
-                  (x) => typeof x === "string" && x.includes("<compact-handoff generation="),
-                )
-              )
-                return;
-              m.attempts.push({ run, hash: sha(text), confirmed: false, ended: false });
-              result = { prependContext: text };
-            }
+            if (m.warned || (!rebuild && m.attempts.length >= 2)) return route();
+            if (rebuild) {
+              check(current.hash === sha(text), "invalid-state");
+              current.build = build;
+            } else
+              m.attempts.push({
+                run,
+                hash: sha(text),
+                at: now(),
+                build,
+                confirmed: false,
+                ended: false,
+              });
+            result = { prependContext: text };
           } else if (kind === "input") {
-            if (
-              current.confirmed ||
-              ev.sessionId !== target.sessionId ||
-              !tag(ev.runId) ||
-              typeof ev.prompt !== "string" ||
-              current.hash !== sha(text)
-            )
-              return;
-            const start = ev.prompt.indexOf(text);
-            if (start < 0 || ev.prompt.indexOf(text, start + 1) !== -1) return;
+            if (current.confirmed || !tag(ev.runId) || current.hash !== sha(text)) return;
+            // identity() has already required an exact session ID and checked
+            // any supplied value in BOTH the hook context and its payload.
+            let copies = 0;
+            for (const value of [ev.prompt, ev.systemPrompt]) {
+              if (typeof value !== "string") continue;
+              const first = value.indexOf(text);
+              if (first === -1) continue;
+              if (value.indexOf(text, first + 1) !== -1) return;
+              copies++;
+            }
+            if (copies !== 1) return;
             current.confirmed = true;
-          } else {
+            if (current.ended && current.success) m.settled = true;
+          } else if (kind === "end") {
             current.ended = true;
-            m.settled =
-              current.confirmed && ev.success === true && !ev.error && current.hash === sha(text);
-            terminal = !m.settled && m.attempts.length === 2;
+            current.success = ev.success === true && !ev.error;
+            m.settled = current.confirmed && current.success && current.hash === sha(text);
+            // llm_input may finish after a successful end. Keep the fact until
+            // the next distinct attempt; an explicit failure is already final.
+            if (!current.success && m.attempts.length === 2) return route();
           }
-          if (terminal) m.warned = true;
           await persist(m, snap);
-          if (terminal) warn("handoff-unconfirmed");
         },
         active,
       );

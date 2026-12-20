@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Managed extension 0.3.0-rc.2 (review only)
+
+- Reject private session keys before lookup. When an early notification was missed, a permitted prompt build can take a bounded snapshot. Keep the project reference independent of transcript injection.
+- Confirm one complete envelope in either input field with a successful end for the same run, including reordered callbacks. Protect unfinished attempts for two minutes and allow at most two distinct attempts per generation.
+- Record a single terminal event claim and bounded, content-free next-turn warning retries. A queue receipt or drain is not proof of delivery. No import of old handoffs or warnings.
+- Extend the packed SQLite test to cover actual compressed payloads, cold storage, read failures, full restoration and bridge recovery. See the [acceptance matrix](SQLITE_VALIDATION.md) for release blockers and test layers.
+
+### Earlier review work
+
 - Review candidate only: build the independent `plugin/` extension with public scoped SDK reads and a revalidated reset-window cursor. The existing hook pack remains a separate artifact. No registry publication or production cutover.
 - Add managed lifecycle, fault-injection, packaging and isolated SQLite integration checks. See [limitations and test evidence](SQLITE_VALIDATION.md) before attempting any upgrade. Exact general window metrics, native summary audit and real harness validation remain open.
 
