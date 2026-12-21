@@ -26,6 +26,14 @@ jobs:
           - macos-latest
 
     steps:
+      - name: Resolve the physical macOS temporary directory
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          physical_tmp="$(cd -- "${TMPDIR:?}" && pwd -P)"
+          test "$TMPDIR" -ef "$physical_tmp"
+          printf 'TMPDIR=%s\n' "$physical_tmp" >> "$GITHUB_ENV"
+
       - name: Check out source
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
