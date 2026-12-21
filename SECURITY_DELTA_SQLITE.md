@@ -1,4 +1,13 @@
-# Security delta — managed handoff public preview 0.3.0-rc.3
+# Security delta — managed handoff 0.3.0-rc.4 (local candidate)
+
+## RC.4 — changed controls only
+
+- **A01/A07 (ASVS V4/V8).** Same pinned host, installer and dispatch gates. Only a deferred, gated prompt can arm a retry, after at least one valid page and the exact rebuilding response. No regrant, fallback, first-page retry or access from the notification. Rotate the slot on the next prompt, even if denied. Bind the lookup receipt, owner, route, lifecycle, session, account, count, audience, sender or private owner, and prior manifest generation. Check current slot and original TTL through the write and prompt path. A fresh authorized counter increase remains a separate signal.
+- **A04/A06/A08 (V8/V14/V15).** Prefix and cursor digests, never partial content, in memory. Rescan from zero and require matching prefix, fresh output and a final cursor fence. Suppress the notification and interrupted runs. Per-owner FIFO maps cap each of notifications, counters, prompt slots and emitter digests at 128. The outstanding turn pins its emitter independently of the notification FIFO. Eviction, restart, interruption without identity or a second failure can lose progress; this is not durable deduplication or evidence of a committed summary. Preserve existing confirmation, warning, consent and TTL limits.
+- **A04/A08/A10.** Count only the minimum syntax and original string values supported by the pinned projection. Do not count derived relations, opaque fields, inactive branches or separators. Require complete scans and stable independent samples. Reject ambiguous all-row encoding for exact sizes. Synthetic negatives include inflated UTF-16 charges, rewritten or truncated evidence, wrong actor, expiration, concurrent prompt replacement, denial, original-run replay and 128 other notifications. No extension of the runtime allowlist, new dependency, private SDK or storage access.
+- **A03/A09.** Keep the RC.3 artifact immutable. An ancillary literal-word scan flags the existing key-masking expression; compare the full matched line against RC.3 and inspect for actual PEM blocks. Do not remove redaction to silence a scanner. No deployment, live data, model or config change.
+
+## Previous baseline (RC.3)
 
 Extends [the existing session-authority baseline](SECURITY_DELTA_20261201.md). The root hook is not the managed extension. Only its file and text primitives are reused; optional guards check authorization while waiting and immediately before atomic rename. No schema migration, credentials, network, model request or new channel sender. Node runs trusted plugins in process, not in a security sandbox.
 

@@ -190,24 +190,48 @@ function evidence(row) {
   return clipped ? { role, text: clipped } : undefined;
 }
 
-// In a *complete* reset-window projection, the exact UTF-8 payload of
-// distinct string values is a lower bound on their enclosing JSON events.
-// No attribution for generated fields, headers, hidden rows or unknown shapes.
-// This is never a size estimate. We require the independently reported page
-// costs (minus separators) AND stable history stats to corroborate the bound.
-function literalBytes(message) {
+// Count a minimum, never the size of a re-encoded projection. On the pinned
+// host projectVisibleMessageEntry copies id, timestamp and the persisted
+// message; seq and parentId may be derived and contribute nothing. Even the
+// shortest legal JSON must contain the displayed keys, delimiters and values.
+// Escaping or other fields can add bytes, not subtract them. The same two
+// delimiter bytes suffice for a string or array. Unknown shapes stay literal.
+const envelopeFloor = '{"type":"message","id":"","timestamp":"","message":{"role":"","content":""}}'
+  .length;
+function minimumEventBytes(row) {
+  const { entryId, createdAt, role, message } = row;
   const c = message.content;
-  if (typeof c === "string") return Buffer.byteLength(c);
-  if (!Array.isArray(c)) return 0;
   let n = 0;
-  for (const part of c)
-    if (part?.type === "text" && typeof part.text === "string") n += Buffer.byteLength(part.text);
+  if (typeof c === "string") n = Buffer.byteLength(c);
+  else if (Array.isArray(c)) {
+    for (const part of c)
+      if (part?.type === "text" && typeof part.text === "string") n += Buffer.byteLength(part.text);
+  } else return 0;
+  if (
+    !["user", "assistant"].includes(role) ||
+    !validTag(createdAt) ||
+    !(row.parentId === null || validTag(row.parentId)) ||
+    !Object.hasOwn(message, "content") ||
+    !Object.hasOwn(message, "role")
+  )
+    return n;
+  n += envelopeFloor + Buffer.byteLength(entryId) + Buffer.byteLength(createdAt) + role.length;
+  const source = message.provenance;
+  if (
+    Object.hasOwn(message, "provenance") &&
+    source &&
+    typeof source === "object" &&
+    !Array.isArray(source) &&
+    Object.hasOwn(source, "kind") &&
+    typeof source.kind === "string"
+  )
+    n += ',"provenance":{"kind":""}'.length + Buffer.byteLength(source.kind);
   return n;
 }
 // Kept in RAM only. Persist a digest, never the cursor, prompt, source ID or
 // raw SDK page. On the next turn re-drain exactly the recorded prefix. This
 // allows a genuine append without accepting a reset, rewrite or moved anchor.
-export async function readWindow(sdk, target, io, prefix, measure = false, previous) {
+export async function readWindow(sdk, target, io, prefix, measure = false, previous, resume) {
   const stats = async () => {
     if (!measure || !sdk.readTranscriptStatsAsync) return;
     try {
@@ -231,7 +255,8 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
     truncated = false,
     continues = false;
   let rawTail = 0,
-    literal = 0,
+    minimum = 0,
+    excludesUtf16 = false,
     contiguous = true,
     pageProof = true;
   if (prefix)
@@ -244,7 +269,12 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
     // Stop exactly at the previous anchor even during a new capture. Comparing
     // both the opaque cursor digest and the visible prefix prevents a new
     // reset window from inheriting the old throttle, even with the same ID.
-    const stop = prefix?.count ?? (previous?.count > seen.size ? previous.count : maxRows);
+    const stop =
+      prefix?.count ??
+      Math.min(
+        previous?.count > seen.size ? previous.count : maxRows,
+        resume?.count > seen.size ? resume.count : maxRows,
+      );
     const maxMessages = Math.min(rowLimit, stop - seen.size);
     const p = await io(() =>
       sdk.readSessionTranscriptVisibleMessageDelta({
@@ -257,7 +287,16 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
     );
     if (p?.kind === "reset") throw new Refusal("scope-reset");
     if (p?.kind === "missing") throw new Refusal("missing");
-    if (p?.kind === "unavailable") throw new Refusal("projection-unavailable");
+    if (p?.kind === "unavailable") {
+      const error = new Refusal("projection-unavailable");
+      if (p.reason === "projection_rebuilding" && cursor && seen.size && !duplicate && contiguous)
+        error.interrupted = {
+          count: seen.size,
+          cursorHash: sha(cursor),
+          contentHash: hash.copy().digest("hex"),
+        };
+      throw error;
+    }
     check(
       p?.kind === "page" &&
         Array.isArray(p.entries) &&
@@ -287,7 +326,8 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
     check(wire <= scanLimit, "scan-budget");
     check(p.entries.length > 0 || (!cursor && !p.hasMore && !p.serializedBytes), "cursor-stalled");
     const before = seen.size,
-      priorLiteral = literal;
+      priorMinimum = minimum;
+    let stringUnits = 0;
     for (const row of p.entries) {
       check(
         typeof row?.entryId === "string" &&
@@ -311,7 +351,10 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
       check(!seen.size || row.seq > at, "order");
       if (seen.size && row.seq !== at + 1) contiguous = false;
       at = row.seq;
-      if (measure) literal += literalBytes(row.message);
+      if (measure) {
+        minimum += minimumEventBytes(row);
+        if (typeof row.message.content === "string") stringUnits += row.message.content.length;
+      }
       seen.set(row.entryId, digest);
       hash.update(digest);
       rawTail += cost;
@@ -335,15 +378,31 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
       }
     }
     check(!p.entries.length || p.serializedBytes > 0, "invalid-page");
-    if (p.serializedBytes - p.entries.length < literal - priorLiteral) pageProof = false;
+    const charge = p.serializedBytes - p.entries.length;
+    if (charge < minimum - priorMinimum) pageProof = false;
+    // On this host, identity payloads can be charged in the database text
+    // encoding. UTF-16 events cost an even number of bytes and at least two
+    // per string code unit. Use this witness ONLY with complete row equality
+    // below: a dropped event would invalidate the separator count. For an
+    // ambiguous encoding retain only the independent UTF-8 lower bound.
+    if (charge % 2 === 1 || charge < 2 * stringUnits) excludesUtf16 = true;
     check(!p.hasMore || (cursor !== p.cursor && seen.size > before), "cursor-stalled");
     cursor = p.cursor;
+    if (resume && seen.size === resume.count)
+      check(
+        resume.cursorHash === sha(cursor) &&
+          resume.contentHash === hash.copy().digest("hex") &&
+          !duplicate &&
+          contiguous,
+        "anchor-changed",
+      );
     if (previous && seen.size === previous.count)
       continues =
         previous.cursorHash === sha(cursor) && previous.contentHash === hash.copy().digest("hex");
     if (prefix && seen.size === prefix.count) break;
     if (!p.hasMore) break;
   }
+  if (resume) check(seen.size >= resume.count && !duplicate && contiguous, "anchor-changed");
   check(seen.size && messages.some((m) => m.role === "user"), "no-user-evidence");
   const anchor = { count: seen.size, cursorHash: sha(cursor), contentHash: hash.digest("hex") };
   if (prefix)
@@ -353,7 +412,9 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
     );
   const tail = await stats();
   const bytes =
-    duplicate || at !== seen.size ? undefined : exactWindowBytes(head, tail, seen.size, wire);
+    duplicate || !contiguous || !pageProof || !excludesUtf16 || at !== seen.size
+      ? undefined
+      : exactWindowBytes(head, tail, seen.size, wire);
   const provenLarge = !!(
     measure &&
     !prefix &&
@@ -361,8 +422,8 @@ export async function readWindow(sdk, target, io, prefix, measure = false, previ
     contiguous &&
     pageProof &&
     bytes === undefined &&
-    literal >= 1_500_000 &&
-    wire - seen.size >= literal &&
+    minimum >= 1_500_000 &&
+    wire - seen.size >= minimum &&
     head &&
     tail &&
     natural(head.eventCount) &&

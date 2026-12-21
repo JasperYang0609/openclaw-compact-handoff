@@ -1,10 +1,12 @@
 # Installation and Operations Guide
 
+> 本分支 0.3.0-rc.4 為未發布候選，不提供客戶安裝。以下是上一版 RC.3 的獨立隔離測試流程。
+
 ## 公版 0.3.0-rc.3：全新隔離環境
 
 這是原作者維護的一份預先建置外掛，**尚不是正式升級**。只在獨立測試環境使用合成資料，不連正式 Gateway、不共用工作區、外掛、帳號、資料庫或憑證。本次實測為 macOS、OpenClaw 2026.12.15、Node 24.22.3。有其他版本、舊 hook、既有外掛、客製版或不確定目前操作環境時，請先停止。
 
-1. 先核對 `openclaw --version`、`node --version`、`openclaw plugins list` 和 `openclaw hooks list`。確定是空白測試環境，且沒有同名項目。請先審閱[固定的五檔成品](https://github.com/JasperYang0609/openclaw-compact-handoff/tree/0802f0c6ac50caf816615a694a5f4d697aea7cd2)與[逐檔 SHA-256](plugin/preview.json)。
+1. 先核對 `openclaw --version`、`node --version`、`openclaw plugins list` 和 `openclaw hooks list`。確定是空白測試環境，且沒有同名項目。請先審閱[固定的五檔成品](https://github.com/JasperYang0609/openclaw-compact-handoff/tree/0802f0c6ac50caf816615a694a5f4d697aea7cd2)與[RC.3 逐檔 SHA-256](https://github.com/JasperYang0609/openclaw-compact-handoff/blob/3bbda3e2870dffc4bdbd0e5f3f2bea78e179296d/plugin/preview.json)。
 2. 在可互動的終端機執行以下一行。安裝器需要連到 GitHub；來源審閱及對話讀取同意須本人確認。若要求額外權限、覆蓋、重啟或遇到政策拒絕，停下查明，不加強制參數、不改設定。不要安裝原始碼根目錄、執行舊版 hook 指令或複製舊索引。
 
 ```sh

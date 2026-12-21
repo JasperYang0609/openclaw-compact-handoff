@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Managed extension 0.3.0-rc.4 (local only)
+
+- Count a provable minimum of projected event structure, not derived parents, hidden reset rows or history totals. Require encoding evidence before trusting exact all-row charges.
+- Permit one fresh, owner-gated replay of an interrupted multi-page read with matched cursor and prefix digests. Preserve the original TTL, generation checks, prompt confirmation and summary-unavailable status.
+- Keep the tested host pinned. No customer release, native audit, provider request or live upgrade.
+
 ### Managed extension 0.3.0-rc.3 (isolated public preview)
 
 - Provide a pinned five-file Git install target, separately rebuilt and compared in source CI. Do not install the root hook or replace a customized copy.

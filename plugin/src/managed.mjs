@@ -313,6 +313,7 @@ const warnings = new Set([
 export function createHandoff(host) {
   const now = host.now ?? Date.now;
   return async function handle(kind, ev = {}, ctx = {}, parent) {
+    const ticket = kind === "prompt" ? host.beginPrompt?.(ctx) : parent?.ticket;
     // The prompt hook is the sole handoff injector. Preparation only observes
     // warning receipts; bootstrap can supply an independent project reference.
     if (kind === "prepare" && (!Array.isArray(ev.queuedInjections) || !ev.queuedInjections.length))
@@ -345,7 +346,14 @@ export function createHandoff(host) {
       return;
     const started = performance.timeOrigin + performance.now();
     const deadline = parent?.deadline ?? performance.now() + (host.deadlineMs ?? 4500);
-    const active = () => invocation(ctx, host.allowed, deadline);
+    const active = () => {
+      invocation(ctx, host.allowed, deadline);
+      if (ticket?.resume) {
+        check(ticket.valid(), "source-changed");
+        const age = now() - ticket.resume.at;
+        check(age >= 0 && age < ttl, "timeout");
+      }
+    };
     const io = boundedIO(active, deadline);
     const warn = (reason) => {
       try {
@@ -403,7 +411,7 @@ export function createHandoff(host) {
           }
           const deferred =
             bound.countStable &&
-            host.takePending?.(ctx, bound.bound, entry.compactionCount) === true;
+            host.takePending?.(ctx, bound.bound, entry.compactionCount, ticket) === true;
           if (!prior || prior.settled || now() - prior.at >= ttl) {
             // The hint is not evidence of a committed summary. Read a fresh
             // authorized projection; no previous payload or id is transferred.
@@ -413,6 +421,8 @@ export function createHandoff(host) {
                 scope: bound.bound,
                 deferred: true,
                 count: entry.compactionCount,
+                ticket,
+                resume: ticket?.resume,
               });
             else await handle("early", ev, ctx, { deadline, scope: bound.bound });
           }
@@ -439,9 +449,27 @@ export function createHandoff(host) {
           if (e?.code !== "ENOENT") throw e;
         }
       }
-      const snapshot = writing
-        ? await readWindow(host.sdk, target, io, undefined, kind === "early", seen?.anchor)
-        : undefined;
+      let snapshot;
+      if (writing) {
+        if (parent?.resume) check(parent.resume.generation === seen?.generation, "source-changed");
+        try {
+          snapshot = await readWindow(
+            host.sdk,
+            target,
+            io,
+            undefined,
+            kind === "early",
+            seen?.anchor,
+            parent?.resume?.anchor,
+          );
+        } catch (e) {
+          if (parent?.deferred && e instanceof Refusal && e.interrupted) {
+            active();
+            parent.ticket?.interrupted?.(e.interrupted, seen?.generation);
+          }
+          throw e;
+        }
+      }
       if (
         kind === "early" &&
         !(budget.ratio >= 0.65) &&
@@ -482,6 +510,7 @@ export function createHandoff(host) {
           };
           if (writing) {
             if (parent?.deferred && m && !m.settled && now() - m.at < ttl) return;
+            if (parent?.resume && m?.generation !== parent.resume.generation) return;
             const t = now(),
               run = !parent && tag(ctx.runId) ? sha(ctx.runId) : sha("");
             // A read started before a newer commit must not win a slow race.

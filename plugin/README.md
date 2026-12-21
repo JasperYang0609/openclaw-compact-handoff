@@ -1,6 +1,6 @@
-# Compact Handoff · 0.3.0-rc.3
+# Compact Handoff · 0.3.0-rc.4
 
-**Public test build, not a stable release.** Use only in a disposable profile with synthetic conversations. The installer needs access to the chosen Git source. Do not install over a fork or alongside the old hook. No Gateway restart, policy overrides or migration of real data are part of this preview.
+**Local validation candidate. Not published or approved for customer use.** Use only in a disposable profile with synthetic conversations. The installer needs access to the chosen Git source. Do not install over a fork or alongside the old hook. No Gateway restart, policy overrides or migration of real data are part of this preview.
 
 This is the managed OpenClaw extension, not the legacy hook pack. It records bounded, locally redacted historical evidence and injects it only into a revalidated same-session prompt. No API key, network request, model call or change to native compaction thresholds. Files are plaintext even after best-effort redaction. Keep the workspace private. Eligibility expires after one day; this does not erase the archive.
 
@@ -11,10 +11,14 @@ This is the managed OpenClaw extension, not the legacy hook pack. It records bou
 - With install consent alone, unguarded notifications cannot read conversation history. Early capture runs on an eligible prompt build. An eligible same-session post-compaction notification can leave a short-lived in-memory hint, not text or permission. The next authorized prompt can recapture **currently visible** evidence. If a notification is incomplete, a rise in the host compaction counter between two authorized prompts in the same binding can also trigger a fresh read. A first observation alone never does. Neither signal proves a native summary was committed. Missing identity, restart, taint, scope changes or discarded history can prevent recovery. A pre-existing explicit conversation grant also permits direct capture on preprocessed and compaction events and the separate project pointer. No automatic permission expansion.
 - Use the host's current store only. In this version legacy JSONL is a migration input, not a live store. Only the operator and the host can migrate it. Never read stale files on an SDK failure. A threshold can be proven without knowing the exact window size; some windows are still unknown. Missing same-compaction native summary evidence remains `summary-unavailable`.
 
+## Recovery limits
+
+The 1,500,000-byte trigger can use a confirmed lower bound on visible UTF-8 events. That is not an exact size. Hidden reset metadata and native summary receipts are not available. A transient projection rebuild after a valid page can qualify for one fresh scan on the next authorized prompt. The scan must match the original prefix and binding. No partial text is stored or reused. A missing first page, changed scope, or second failure cannot resume the scan.
+
 ## Review and rollback
 
 Inspect `openclaw plugins inspect compact-handoff --runtime --json` after installation. Verify the pinned source, exact version, enabled/activated/loaded, six typed hooks, two internal events, grant and diagnostics. Inventory is not a functional test. Use a separate synthetic fixture to verify the next-turn envelope, input and same-run end. Success is neither a model comprehension guarantee nor a channel delivery receipt.
 
 To stop the preview in its own test profile, disable `compact-handoff` through the plugin manager. Preserve the exact prior package, settings and private state separately; never import old indexes, pending notices or grants. For removal or rollback check the installation identity and operator authorization first. Do not delete handoffs or databases.
 
-Source, reproducible checks and release gates: https://github.com/JasperYang0609/openclaw-compact-handoff/tree/feat/public-handoff-20261220
+Reproducible checks and release gates: see SQLITE_VALIDATION.md and SECURITY_DELTA_SQLITE.md in the corresponding source checkout.

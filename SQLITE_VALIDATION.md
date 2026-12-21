@@ -1,4 +1,40 @@
-# Managed SQLite handoff — 0.3.0-rc.3 isolated preview report (2026-12-20)
+# Managed SQLite handoff — 0.3.0-rc.4 (local only, 2026-12-21)
+
+**BLOCKED for release.** This branch's [pin](plugin/preview.json) is local. It is not the published preview. The prior RC.3 report and its test counts below are historical. Do not infer support for 2026.12.16 from SDK similarity or CLI inspection: full registration still rejects untested hosts.
+
+### What changed and how to falsify it
+
+- On the pinned 2026.12.15 implementation, `projectVisibleMessageEntry` in `src/plugin-sdk/session-transcript-runtime.ts` passes through the original message, event ID and optional timestamp. For a well-formed visible message, the UTF-8 string payload and its unavoidable JSON structure are a lower bound, not a reconstructed event. Do not add `parentId` (a join), sequence, hidden reset, header, optional escaping or old branch bytes. For other shapes keep just literal evidence. The independent per-page cost and two stable history samples must corroborate the complete, distinct contiguous drain. A proven threshold does **not** set `bytesKnown`.
+- `session-transcript-read-bytes.ts` may charge native SQLite text bytes. For all-event equality, require a non-UTF-16 witness: at least one fully accounted page (excluding one separator per event) is odd or shorter than twice its plain string code-unit count. UTF-16 cannot meet either condition. Otherwise preserve unknown size and only the independent lower-bound or pressure path. A complete drain of projected messages is not generally all events.
+- A temporary `projection_rebuilding` between pages during an authorized deferred capture can arm **one** fresh scan on the next admitted prompt. Rotate the slot on rejection too. Require the same owner, scope, counter, actor, manifest generation, original TTL and matching re-read prefix. Never carry text across the interruption or change a summary status on that basis. A first-page failure has no anchor and cannot be resumed. See `scripts/test_projection_recovery.mjs` and `scripts/test_window_evidence.mjs`; the interruption and alternate encoding cases are fault injection, not a claim of a live failure.
+
+### RC.4 results — isolated and offline, not a release
+
+- OpenClaw 2026.12.15 / Node 24.22.3 / npm 10.9.8, macOS. Local five-file commit `893823932e296bff352635caeaefde239f080755`, tree `30f4ad607fcc660ad24a521021a2e6229137c6cc`. Archive SHA-256 `dede66f480e7e0e06253602419947639b823f9d9c2a70a9fd2fb1264fdd4b49e`. Same archive digest in both host fixtures, the reset comparison and the standalone package check. The installer used a synthetic local Git fixture with the identical tree, not a download from GitHub. Public RC.3 and the old tag remain unchanged.
+- `npm run check:push`: passed locally, including 51/51 managed tests, existing legacy suites, post-run, package checks and workflow contract. The optional host step in this command is not integration evidence. The independent `npm run test:sqlite-host` passed: 3,382 runtime files matched; unapproved install refused; accepted fixture loaded 6 + 2 callbacks; dry-run preserved config; synthetic accounting, matching input and same-run end, and denial after install verified. Restore checked 155 rows including 154 compressed rows. Missing/corrupt archives refused. Temporary overlapping lease notices occurred; fixture handles closed, 2/2 and 1/1 scoped deletions read back, profile absence confirmed. No running Gateway or live model claim.
+- An ancillary literal scan matched the existing private-key and token-prefix redaction patterns. The sole matched bundle line was byte-identical to RC.3. No credential material was found. The original package checks and all prior tests remain unmodified.
+
+Low pressure, independent fresh reset-window observations on the same five synthetic fixture inputs (seven pages each; original event sizes known to the fixture only):
+
+| Active bytes | RC.3 save | RC.4 save | Required | Result |
+|---:|---|---|---|---|
+| 1,499,999 | no | no | no | PASS |
+| 1,500,000 | no | no | yes | FAIL |
+| 1,500,001 | no | no | yes | FAIL |
+| 1,500,249 | no | yes | yes | PASS |
+| 1,504,000 | yes | yes | yes | PASS |
+
+For the first three samples, only the discarded predecessor and the hidden reset parent length changed. The eight visible messages, 1,498,647 literal bytes, 1,499,907 page bytes and 1,510,278 history bytes were indistinguishable for sizing. Cursors are opaque, not raw sizes. The fourth sample has only 1,498,897 literal bytes but provably sufficient message structure. The new save contained the current decision, constraint and next step with `thresholdProven` true and `bytesKnown` false. Both runs verified scoped cleanup (2/2). **T09 still fails at the two hidden boundaries.** Do not change the threshold or use whole history to force a pass.
+
+### Remaining upstream contract
+
+1. **T09:** Return exact `resetWindowStats` on the final authorized page of the same fenced snapshot (`session-accessor.sqlite-active-events.ts`). Include readiness, original uncompressed UTF-8 byte count, event count and an opaque branch/reset/rewrite revision. Apply retained-history rules and count the reset; otherwise count the header once. Exclude separators and abandoned branches. Unknown encoding must remain unavailable. A count or threshold boolean alone does not distinguish the counterexample below.
+2. **T13/T14:** Provide an owner-bound `pending` / `committed` / `unavailable` result tied to item, entry, revision and any accepted successor after atomic compaction commit. Expose same-item quality facts (missing fields, length, citations, degradation), not the summary body. Codex needs its own receipt: a mirror append or callback is not commit evidence. Do not use an older summary or a last assistant message.
+3. **T18:** Built-in and Codex, each manual and automatic, remain **NOT RUN (0/4)**. Real compaction and downstream live rollback require separate approved test conditions; no paid calls, live configuration or customer upgrade in this candidate.
+
+---
+
+## Historical: managed SQLite handoff — 0.3.0-rc.3 isolated preview report (2026-12-20)
 
 **Do not roll out this branch.** The new package under `plugin/` is a pinned test candidate, not the root hook pack, a production release, or a verified in-place update for any downstream fork. No native threshold, compaction implementation, production profile, delivery setting, private handoff or deployed code was changed. No inference, external message or forced live compaction is part of this evidence.
 
@@ -10,7 +46,7 @@
 | `56ca16dcd353b97a8c558ae59da60855a3319452` | Reviewed public base, also named 0.2.0, but newer than the tag. Has a canonical reader relying on a subpath now listed as private-local. Its four-event handler is not a downstream typed plugin. |
 | Initial candidate `f524e06289c223dfb3ad0a32764ded089ca3ed2d` | Managed 0.3.0-rc.1. Logging alone did not preserve the downstream warning lifecycle. |
 | `db291239ec6ec0356ec5d2c64ea5d001a3a7e8cc` | Previous review candidate 0.3.0-rc.2. Required manual hook grants even when the host had already accepted installation consent. Not the installer target. |
-| `plugin/` 0.3.0-rc.3 | See [pinned install target](plugin/preview.json) and [isolated installation](INSTALL.md). macOS, Node 24.22.3, npm 10.9.8, OpenClaw 2026.12.15 (`b80c9b76fdf7cf432349578444a44291cfa2ac54`). Separate five-file package. Public SDK for candidate reads. Host source helpers only for disposable fixtures, maintenance and assertions. |
+| `plugin/` 0.3.0-rc.3 | See [RC.3 pin](https://github.com/JasperYang0609/openclaw-compact-handoff/blob/3bbda3e2870dffc4bdbd0e5f3f2bea78e179296d/plugin/preview.json) and [isolated installation](INSTALL.md). macOS, Node 24.22.3, npm 10.9.8, OpenClaw 2026.12.15 (`b80c9b76fdf7cf432349578444a44291cfa2ac54`). Separate five-file package. Public SDK for candidate reads. Host source helpers only for disposable fixtures, maintenance and assertions. |
 | Separately customized installations | A sanitized source snapshot was compared offline. Both original build outputs matched the supplied digests. Six original suites, post-run checks and pack dry-run passed on that baseline. This is not proof of ancestry, production loading, customer rollback or full behavioral equivalence. |
 
 The minimal negative fixture is **not** an OpenClaw schema. The public base recovered a marker on legal legacy JSONL, refused the minimal SQLite case, and recovered the marker with a full host-created SQLite fixture. On the separate baseline all four legacy cases retained the marker. With the minimal SQLite input the byte trigger produced no handoff; the other three paths produced files without that marker. File presence is not successful recovery. The managed implementation uses a scoped projection instead of treating a marker as a file. It requires eligible text and never tries a stale sidecar.
@@ -87,7 +123,7 @@ The real `plugins install` test uses a fresh **local Git** repository created so
 
 The host Doctor dry-run, import and inspection read one synthetic JSONL session with two events. The test then queried the migrated SQLite store, not the old file. The matching checkout loader and hook runner received the same installer config as the installed SDK; the five SDK entry modules were compared before use. A synthetic notification, then the next authorized prompt, one matching input and successful end settled a single envelope. A late counter update did not replay it. After a new synthetic message, an incomplete notification alone did nothing; a fixture-only counter increase caused one new read and confirmed envelope. Explicit veto prevented a subsequent read/write. The migrated session was deleted and absence confirmed (1/1). No production account or model participated. This proves the admitted local observer path, not a native compaction or universal gateway behavior.
 
-- Git installation commit: `0802f0c6ac50caf816615a694a5f4d697aea7cd2`. Five-file tree: `7c24f7131a4439c281e611212d44427ede5f6ad3`. Compare per-file SHA-256 in `plugin/preview.json`. The source test rebuilds the package and compares all five files. The independent install commit carries no legacy source or CI workflow.
+- Git installation commit: `0802f0c6ac50caf816615a694a5f4d697aea7cd2`. Five-file tree: `7c24f7131a4439c281e611212d44427ede5f6ad3`. Compare per-file SHA-256 in `plugin/preview.json` at source `3bbda3e`. The source test rebuilds the package and compares all five files. The independent install commit carries no legacy source or CI workflow.
 - The first fixture process uses the official test checkout's compiled SDK and scoped TypeScript writers. All JS files from the installed distribution must match the test checkout byte for byte before running. This prevents a global `tsx` alias from redirecting SDK calls and gives the mixed-mode worker its development dependency without changing the installed runtime. The second profile uses the original installed CLI and public SDK plus the matching loader and runner as test tools. A private Unix socket under the temporary profile supports local CLI subprocesses. External networking is denied. The two fixture archives must have identical digests.
 
 

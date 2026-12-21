@@ -1,8 +1,9 @@
 # OpenClaw Compact Handoff — managed preview 0.3.0-rc.3
 
+Local branch candidate 0.3.0-rc.4 is NOT published. Its plugin/preview.json is for local rebuild verification only. The instructions below are for the previous RC.3 preview only.
 Not a stable upgrade. Repository: https://github.com/JasperYang0609/openclaw-compact-handoff
 Only target OpenClaw 2026.12.15 in an explicitly authorized, disposable test profile with synthetic data and no prior copy. Stop on an existing hook, fork or plugin. The source root is a different legacy package. Do not install the default branch.
-Read AGENTS.md, INSTALL.md, plugin/preview.json, SQLITE_VALIDATION.md and SECURITY_DELTA_SQLITE.md first. Review the pinned five files and normal conversation permission. Do not override policy, change config or enable internal hooks.
+Read AGENTS.md, INSTALL.md, plugin/preview.json, SQLITE_VALIDATION.md and SECURITY_DELTA_SQLITE.md at source 3bbda3e2870dffc4bdbd0e5f3f2bea78e179296d first. Review the pinned five files and normal conversation permission. Do not override policy, change config or enable internal hooks.
 Interactive test installation only:
 openclaw plugins install git:github.com/JasperYang0609/openclaw-compact-handoff@0802f0c6ac50caf816615a694a5f4d697aea7cd2
 Check: openclaw plugins inspect compact-handoff --runtime --json

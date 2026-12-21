@@ -47,8 +47,9 @@ export default definePluginEntry({
       },
       workspace,
       storeLocator,
-      takePending: (ctx, binding, count) =>
-        installedOwner(api, cfg()) && pending.take(ctx, binding, count),
+      beginPrompt: pending.beginPrompt,
+      takePending: (ctx, binding, count, ticket) =>
+        installedOwner(api, cfg()) && pending.take(ctx, binding, count, ticket),
       warning: (code) => api.logger.warn(`compact-handoff: ${code}`),
     };
     // The authorizer captures the registration phase, never an event-provided

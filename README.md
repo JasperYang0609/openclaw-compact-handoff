@@ -1,5 +1,7 @@
 # OpenClaw Compact Handoff
 
+> **此分支為本機 0.3.0-rc.4 驗收候選，未發布。** 本分支的套件指紋僅供本機驗證；以下安裝方式仍指向先前的公開 RC.3，不包含這次修復。
+
 **公版測試版 0.3.0-rc.3｜限 OpenClaw 2026.12.15 的隔離測試環境。** 不必自己編譯、改原始碼或手填權限。請先確認沒有舊版或客製版，檢查來源與讀取對話的要求，再由官方安裝器互動確認。不要裝到正式環境。這個原始碼分支的根目錄仍是舊 hook，**不是**公版安裝包。
 
 ```sh
@@ -14,7 +16,7 @@ Use the command above **only** in a fresh, disposable profile with synthetic con
 
 One upstream extension uses the host's current, scoped transcript. A permitted prompt can capture early evidence or recover currently visible history after a compaction signal. It never opens an old JSONL file, changes the compaction threshold, calls a model or installs a context engine. Same-session injection requires fresh binding and visible-prefix checks. One complete envelope in model input plus successful end of the same run confirms handoff; not delivery or comprehension. Local redacted files are still sensitive plaintext.
 
-Not certified: all reset-window sizes, native summary/commit audit, cross-ID continuity, live built-in or Codex compaction, other host versions, or upgrades of third-party forks. Read the [package notes](plugin/README.md) and [security review](SECURITY_DELTA_SQLITE.md). [Preview fingerprints](plugin/preview.json) are checked against the rebuild by branch CI. The real host gate is separate.
+Not certified: all reset-window sizes, native summary/commit audit, cross-ID continuity, live built-in or Codex compaction, other host versions, or upgrades of third-party forks. Read the [package notes](plugin/README.md) and [security review](SECURITY_DELTA_SQLITE.md). [Local candidate fingerprints](plugin/preview.json) are checked by the rebuild test; they are not the [RC.3 fingerprints](https://github.com/JasperYang0609/openclaw-compact-handoff/blob/3bbda3e2870dffc4bdbd0e5f3f2bea78e179296d/plugin/preview.json). The real host gate is separate.
 
 ## Legacy reference — not the managed preview
 

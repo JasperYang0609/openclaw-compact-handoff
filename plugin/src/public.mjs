@@ -79,9 +79,27 @@ function scope(c) {
     ]),
   );
 }
+// Re-enter only with the same host-supplied audience. An unidentified
+// participant in a shared conversation must not inherit a retry.
+function retryAudience(c) {
+  const sender = [c.senderId, c.senderExternalId, c.channelContext?.sender?.id];
+  if (!sender.some(validTag) && c.memoryAudience?.kind !== "owner-private") return;
+  const fields = [
+    ...sender,
+    c.chatId,
+    c.channelContext?.chat?.id,
+    c.requesterDeviceId,
+    c.memoryAudience?.kind,
+  ];
+  if (fields.some((x) => x !== undefined && !validTag(x))) return;
+  return sha(JSON.stringify(fields));
+}
+const promptRoute = (c) => sha(JSON.stringify([c.agentId, c.sessionKey]));
 export function pendingCapture(now = Date.now) {
   const pending = new Map(),
-    counts = new Map();
+    counts = new Map(),
+    prompts = new Map(),
+    origins = new Map();
   function remember(map, key, value) {
     map.delete(key);
     if (map.size >= 128) map.delete(map.keys().next().value);
@@ -123,11 +141,30 @@ export function pendingCapture(now = Date.now) {
         return;
       const key = scope(c);
       if (!key) return;
-      remember(pending, key, { at: now(), origin: sha(c.runId) });
+      const origin = sha(c.runId);
+      const notification = sha(JSON.stringify([c.agentId, c.sessionKey, c.sessionId, origin]));
+      // Never refresh the original TTL or treat the same emitter run as
+      // a second compaction. Keep a bounded digest-only replay cache.
+      // The live turn pins its own emitter independently of FIFO eviction.
+      // A duplicate during a paused read or its retry is never a fresh hint.
+      if (origins.has(notification) || prompts.get(promptRoute(c))?.origin === origin) return;
+      remember(origins, notification, true);
+      remember(pending, key, { at: now(), origin });
     },
-    take(c, binding, count = 0) {
+    // Rotate even for a rejected prompt. A turn can arm only its own slot;
+    // a slow, superseded read cannot re-arm the following turn. Do not retain
+    // a context, a callback, raw text, a cursor or an authorization decision.
+    beginPrompt(c) {
+      if (!validTag(c.agentId) || !validTag(c.sessionKey)) return;
+      const route = promptRoute(c);
+      const previous = prompts.get(route)?.retry;
+      const current = { origin: previous?.origin };
+      remember(prompts, route, current);
+      return { previous, current, isCurrent: () => prompts.get(route) === current };
+    },
+    take(c, binding, count = 0, ticket) {
       const key = scope(c);
-      if (!key || c.turnTainted !== false) return false;
+      if (!key || c.turnTainted !== false || (ticket && !ticket.isCurrent())) return false;
       const t = now(),
         run = sha(c.runId),
         note = pending.get(key);
@@ -150,8 +187,51 @@ export function pendingCapture(now = Date.now) {
       // increment conservatively instead of issuing another generation.
       const awaiting = notified && (live ? count <= prior.high : count === 0);
       const high = Math.max(live ? prior.high : 0, count + (awaiting ? 1 : 0));
-      remember(counts, id, { high, at: t, run });
-      return notified || !!(advanced && run !== prior.run);
+      const receipt = { high, at: t, run };
+      remember(counts, id, receipt);
+      if (notified || (advanced && run !== prior.run)) {
+        const audience = retryAudience(c);
+        if (ticket && audience) {
+          const at = notified ? note.at : t;
+          const origin = notified ? note.origin : prior.run;
+          ticket.current.origin = origin;
+          ticket.interrupted = (anchor, generation) => {
+            if (
+              ticket.isCurrent() &&
+              counts.get(id) === receipt &&
+              !pending.has(key) &&
+              scope(c) === key &&
+              audience === retryAudience(c)
+            )
+              ticket.current.retry = { receipt, at, count, anchor, generation, origin, audience };
+          };
+        }
+        return true;
+      }
+      // Object identity pins both scope and forward/reverse binding. No
+      // fresh counter signal, no extending the origin's TTL, no second arm.
+      const retry = ticket?.previous;
+      if (
+        !note &&
+        live &&
+        fresh(retry, t) &&
+        retry.receipt === prior &&
+        retry.count === count &&
+        run !== prior.run &&
+        run !== retry.origin &&
+        retry.audience === retryAudience(c)
+      ) {
+        ticket.resume = retry;
+        ticket.valid = () =>
+          ticket.isCurrent() &&
+          counts.get(id) === receipt &&
+          !pending.has(key) &&
+          scope(c) === key &&
+          sha(c.runId) === run &&
+          retry.audience === retryAudience(c);
+        return true;
+      }
+      return false;
     },
   };
 }

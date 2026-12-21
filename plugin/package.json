@@ -1,6 +1,6 @@
 {
   "name": "openclaw-compact-handoff",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0-rc.4",
   "description": "Opt-in session-bound handoff extension for OpenClaw 2026.12.15.",
   "type": "module",
   "private": true,
