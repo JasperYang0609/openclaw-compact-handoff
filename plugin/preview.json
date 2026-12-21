@@ -1,12 +1,12 @@
 {
-  "version": "0.3.0-rc.4",
-  "commit": "893823932e296bff352635caeaefde239f080755",
-  "tree": "30f4ad607fcc660ad24a521021a2e6229137c6cc",
+  "version": "0.3.0",
+  "commit": "f71f984a7410eb5312c3728ab6dd6fb4d6c6dbdc",
+  "tree": "10798aa41b40500921886460aefeb13c8a6a3eee",
   "sha256": {
     "LICENSE": "3fcfdf463af663348dabfe07fb6557512b2f48225dc5d652e0d09c2b474f4d79",
-    "README.md": "579c7dc2f31ffdd04dd8089aa7b69d14e1c3503df6a41c9dd64418a2a6adaabb",
+    "README.md": "8ae010e8b67df2949aa80031e2fd101c067be7079efd7c20c0f59188ac9ace60",
     "dist/index.js": "ceec24ccde18c4207bf8bd26e95d32040fe0273639ad90f02639b069a39d2c43",
-    "openclaw.plugin.json": "ccf01c95c50d4c905cc83339f0cb1b434755ad01abe13816fee3b4eb22f5c731",
-    "package.json": "d21075c91d1d4c27c42b859e378c31ff610a8f060e80f19b8811afeda8092e02"
+    "openclaw.plugin.json": "2bd3e0a27b08f7009fb178ad55bb8ebed36e0de3d0c48257272adfc038526a99",
+    "package.json": "43f6be1f09e678f43ed0cb2932e008fce5cec53e90bd1bc96d2b095e5c25f2b9"
   }
 }

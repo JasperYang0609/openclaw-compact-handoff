@@ -1,6 +1,13 @@
-# Managed SQLite handoff — 0.3.0-rc.4 (local only, 2026-12-21)
+# Compact Handoff v0.3.0 — release boundary, 2026-12-21
 
-**BLOCKED for release.** This branch's [pin](plugin/preview.json) is local. It is not the published preview. The prior RC.3 report and its test counts below are historical. Do not infer support for 2026.12.16 from SDK similarity or CLI inspection: full registration still rejects untested hosts.
+**Supported distribution:** the [five-file managed plugin](plugin/preview.json), fresh stock 2026.12.15 installations only. This is a best-effort same-session visible-text handoff, not native compaction assurance. Neither the source root nor a GitHub source archive is the installer. [Installation and safe disablement](INSTALL.md).
+
+- Installer commit `f71f984a7410eb5312c3728ab6dd6fb4d6c6dbdc` · tree `10798aa41b40500921886460aefeb13c8a6a3eee` · archive SHA-256 `6a6cacd6821f402cedd0d3be934218efb52d05e0076b7632ae69728ba86790e1`.
+- JS SHA-256 `ceec24ccde18c4207bf8bd26e95d32040fe0273639ad90f02639b069a39d2c43`. Only version metadata and documentation differ from the RC.4 package. The contract and thresholds are unchanged. The prior full-function gates below have not been reclassified as passes.
+- Known exclusions: T09 misses after reset (including 1,500,000 and 1,500,001 bytes; not limited to those cases), T13/T14 lack same-compaction native commit/quality evidence, T18 live built-in and Codex manual/automatic flows unverified (0/4). Other hosts including 2026.12.16, existing installations and custom rollbacks are out of scope.
+- Release checks: run `npm run check:push`, the independent `npm run test:sqlite-host` in the isolated 12.15 environment described below, exact-source CI, a clean public install and disablement readback. See the [release record](https://github.com/JasperYang0609/openclaw-compact-handoff/releases/tag/v0.3.0) for the version-specific results. Source CI alone is not host evidence.
+
+## Historical: RC.4 evaluation (before the limited-scope decision)
 
 ### What changed and how to falsify it
 
@@ -36,7 +43,7 @@ For the first three samples, only the discarded predecessor and the hidden reset
 
 ## Historical: managed SQLite handoff — 0.3.0-rc.3 isolated preview report (2026-12-20)
 
-**Do not roll out this branch.** The new package under `plugin/` is a pinned test candidate, not the root hook pack, a production release, or a verified in-place update for any downstream fork. No native threshold, compaction implementation, production profile, delivery setting, private handoff or deployed code was changed. No inference, external message or forced live compaction is part of this evidence.
+**Do not roll out that preview.** The new package under `plugin/` is a pinned test candidate, not the root hook pack, a production release, or a verified in-place update for any downstream fork. No native threshold, compaction implementation, production profile, delivery setting, private handoff or deployed code was changed. No inference, external message or forced live compaction is part of this evidence.
 
 ## Compatibility and provenance
 

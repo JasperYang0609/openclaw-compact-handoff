@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## [0.3.0] - 2026-12-21
+
+- Official managed plugin for fresh installations on stock OpenClaw 2026.12.15 only. Use the five-file Git installer in [INSTALL.md](INSTALL.md). The repository root remains a distinct legacy hook.
+- Same executable and access contract as the locally tested RC.4. Handoff uses bounded, authorized visible messages; a verified partial read interrupted by projection rebuilding can resume once.
+- This release does not cover in-place upgrades, other hosts, exact reset-window accounting or native commit/summary validation. Live built-in and Codex manual/automatic cases remain unverified. See [test evidence and limitations](SQLITE_VALIDATION.md).
+
+### Historical prerelease work
 
 ### Managed extension 0.3.0-rc.4 (local only)
 

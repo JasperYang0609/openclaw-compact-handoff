@@ -1,14 +1,12 @@
-# OpenClaw Compact Handoff — managed preview 0.3.0-rc.3
-
-Local branch candidate 0.3.0-rc.4 is NOT published. Its plugin/preview.json is for local rebuild verification only. The instructions below are for the previous RC.3 preview only.
-Not a stable upgrade. Repository: https://github.com/JasperYang0609/openclaw-compact-handoff
-Only target OpenClaw 2026.12.15 in an explicitly authorized, disposable test profile with synthetic data and no prior copy. Stop on an existing hook, fork or plugin. The source root is a different legacy package. Do not install the default branch.
-Read AGENTS.md, INSTALL.md, plugin/preview.json, SQLITE_VALIDATION.md and SECURITY_DELTA_SQLITE.md at source 3bbda3e2870dffc4bdbd0e5f3f2bea78e179296d first. Review the pinned five files and normal conversation permission. Do not override policy, change config or enable internal hooks.
-Interactive test installation only:
-openclaw plugins install git:github.com/JasperYang0609/openclaw-compact-handoff@0802f0c6ac50caf816615a694a5f4d697aea7cd2
-Check: openclaw plugins inspect compact-handoff --runtime --json
-Expect correct Git commit, version, loaded/enabled/activated, read consent, six typed hooks, two internal events and zero diagnostics. Never paste raw output. Verify next-turn injection with synthetic data separately. Do not claim native summary, live delivery or production readiness.
-Preview the recorded selector only: openclaw plugins update compact-handoff --dry-run
-No restart, production deployment, migration, state merge or destructive rollback. No permission to install is implied by this document.
-Legacy v0.2.0 instructions for that distribution only: https://github.com/JasperYang0609/openclaw-compact-handoff/blob/v0.2.0/INSTALL.md
+# OpenClaw Compact Handoff — managed plugin v0.3.0
+Repository: https://github.com/JasperYang0609/openclaw-compact-handoff
+Official scope: best-effort visible-text handoff on stock OpenClaw 2026.12.15 only. Fresh authorized installations only. No downgrade, migration or replacement. Stop on another host, an existing plugin, hook, fork, unknown installation or missing consent. Do not install the root, a source archive or a preview.
+Read AGENTS.md, INSTALL.md, plugin/preview.json, SQLITE_VALIDATION.md and SECURITY_DELTA_SQLITE.md at v0.3.0. Verify the account, version and lack of conflicts with openclaw plugins list and openclaw hooks list. Let the operator review source and conversation access. No force flags, new configuration grants, restarts or automatic approval.
+Interactive installation after these checks:
+openclaw plugins install git:github.com/JasperYang0609/openclaw-compact-handoff@f71f984a7410eb5312c3728ab6dd6fb4d6c6dbdc
+Inspect: openclaw plugins inspect compact-handoff --runtime --json
+Check the exact version and SHA, loaded/enabled/activated, read consent, six typed hooks, two internal events and zero diagnostics. Never post raw output. Do not reinstall on uncertain results.
+Handoffs are private local plaintext, not backups. Early saves can miss the byte threshold after reset. Same-generation commit and summary quality are unknown. Native built-in and Codex manual/automatic compaction are unverified. Do not call CLI success a live deployment.
+Stop the identified new plugin only with operator approval: openclaw plugins disable compact-handoff. Preserve files, verify disabled state, and leave service management to its owner.
+Legacy v0.2.0 only: https://github.com/JasperYang0609/openclaw-compact-handoff/blob/v0.2.0/INSTALL.md
 License: MIT

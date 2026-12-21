@@ -1,28 +1,59 @@
-# Installation and Operations Guide
+# Compact Handoff v0.3.0｜安裝與停用
 
-> 本分支 0.3.0-rc.4 為未發布候選，不提供客戶安裝。以下是上一版 RC.3 的獨立隔離測試流程。
+**只支援官方 OpenClaw 2026.12.15 全新安裝。** 2026.12.16 及其他版本不支援，請勿為此降版。若已有同名 hook、外掛、預覽版或客製版，請勿覆蓋或並用。
 
-## 公版 0.3.0-rc.3：全新隔離環境
+## 1. 安裝前確認
 
-這是原作者維護的一份預先建置外掛，**尚不是正式升級**。只在獨立測試環境使用合成資料，不連正式 Gateway、不共用工作區、外掛、帳號、資料庫或憑證。本次實測為 macOS、OpenClaw 2026.12.15、Node 24.22.3。有其他版本、舊 hook、既有外掛、客製版或不確定目前操作環境時，請先停止。
+在要安裝的帳號、工作區執行 `openclaw --version`、`node --version`、`openclaw plugins list` 及 `openclaw hooks list`。需有 Git 和 GitHub 網路連線。實測環境是 macOS、OpenClaw 2026.12.15、Node.js 24.22.3。若身分不明、版本不合或已有同名項目，先停下。**這不是從 v0.2.0 升級的指令。**
 
-1. 先核對 `openclaw --version`、`node --version`、`openclaw plugins list` 和 `openclaw hooks list`。確定是空白測試環境，且沒有同名項目。請先審閱[固定的五檔成品](https://github.com/JasperYang0609/openclaw-compact-handoff/tree/0802f0c6ac50caf816615a694a5f4d697aea7cd2)與[RC.3 逐檔 SHA-256](https://github.com/JasperYang0609/openclaw-compact-handoff/blob/3bbda3e2870dffc4bdbd0e5f3f2bea78e179296d/plugin/preview.json)。
-2. 在可互動的終端機執行以下一行。安裝器需要連到 GitHub；來源審閱及對話讀取同意須本人確認。若要求額外權限、覆蓋、重啟或遇到政策拒絕，停下查明，不加強制參數、不改設定。不要安裝原始碼根目錄、執行舊版 hook 指令或複製舊索引。
+## 2. 執行安裝
+
+以下指令適用 macOS／Linux 的 POSIX shell。它只檢查版本，不會代替你確認是否已有舊版。在互動式終端機審閱來源及「讀取對話」要求。可拒絕；若要求覆蓋或額外權限，請取消。不要貼出完整檢查結果，內含本機資訊。
 
 ```sh
-openclaw plugins install git:github.com/JasperYang0609/openclaw-compact-handoff@0802f0c6ac50caf816615a694a5f4d697aea7cd2
+case "$(openclaw --version)" in
+  'OpenClaw 2026.12.15'|'OpenClaw 2026.12.15 ('*')')
+    openclaw plugins install git:github.com/JasperYang0609/openclaw-compact-handoff@f71f984a7410eb5312c3728ab6dd6fb4d6c6dbdc &&
+      openclaw plugins inspect compact-handoff --runtime --json ;;
+  *) echo '未安裝：只支援 OpenClaw 2026.12.15，請勿降版。' >&2; false ;;
+esac
 ```
 
-3. 執行 `openclaw plugins inspect compact-handoff --runtime --json`。核對 Git 來源與完整提交、版本 `0.3.0-rc.3`、已啟用且載入、讀取授權、6 個 typed hooks、2 個內部事件及零診斷。只在本機檢查，不公開完整輸出。這不是實際 Gateway 或模型壓縮測試。
-4. `openclaw plugins update compact-handoff --dry-run` 可預覽受管更新。這次固定完整提交，不會自動追蹤新版本。下一版須另核對核准的版本和回退方式；不要以重新安裝覆蓋舊版。
+1. 來源必須是 `JasperYang0609/openclaw-compact-handoff`，提交 `f71f984a7410eb5312c3728ab6dd6fb4d6c6dbdc`。可先[查看五檔](https://github.com/JasperYang0609/openclaw-compact-handoff/tree/f71f984a7410eb5312c3728ab6dd6fb4d6c6dbdc)與[逐檔 SHA-256](plugin/preview.json)。
+2. 僅在接受外掛可讀取對話時確認。取消或被政策拒絕就停止，不要強制安裝或另開權限。
+3. 若安裝已完成但檢查失敗，**不要再安裝一次**。只重跑 `openclaw plugins inspect compact-handoff --runtime --json`，核對版本 `0.3.0`、Git 提交、`loaded`、已啟用、已啟動、對話讀取同意、6 個 typed hooks、2 個內部事件及零診斷。不要只看退出碼。
+4. 如現有服務提示需重新載入，請由管理員依該服務的維護流程處理。CLI 驗證不代表目前的 Gateway 已載入，也不代表實際壓縮已驗收。
 
-**正常運作範圍：** 安裝同意可在宿主已做讀取授權檢查的提示回呼使用。壓縮通知不等於讀取授權；提示階段只讀當下仍可見、身分相符的紀錄。若前後兩次已授權提示觀察到同一會話壓縮計數增加，也可重新讀取。第一筆計數、資料不足、權限拒絕或換會話都不能據此取回舊內容。沒有額外明示授權時，不會從壓縮通知直接抓正文。若原本已有額外明示授權，才可使用直接壓縮保存和獨立專案指標。不要為了補足功能擴權。舊 JSONL 僅能由宿主依核准流程另行遷移，外掛不自行讀取或遷移。
+## 3. 運作與資料
 
-**停止及回退：** 在確認是該測試環境及該版本後，先用 `openclaw plugins disable compact-handoff` 停用並檢查。`openclaw plugins uninstall compact-handoff --dry-run` 只預覽，實際移除須先核准。保留資料、原始安裝物、設定差異與私有狀態；不刪交接檔或資料庫。舊版應在隔離副本另行演練，不同時啟用兩種讀取器。公開舊版的回退紀錄不能證明任何客製版可回退。詳見[驗收說明](SQLITE_VALIDATION.md)。
+只在宿主允許的回呼中讀取同一會話仍可見的內容。通知本身不授權讀取；已授權的提示階段可重新取得當前文字。若權限撤回、會話身分改變、證據不足或已有明確禁止，不會因此擴權或改讀舊檔。請先用不含敏感資料的測試對話確認是否符合需求。
+
+交接檔保存在工作區 `memory/session_handoffs/managed-v1/`，即使經過遮蔽仍是明文。限制檔案權限，避免同步、公開或納入共用索引。可用期限不是自動刪除期限。外掛不自行遷移 JSONL、變更模型或調整壓縮門檻。
+
+- 重置後可能錯過提前保存的時機。已確認 1,500,000 和 1,500,001 bytes 會漏存，這兩筆是例子，不是漏存範圍的上限。
+- 外掛無法證明同一次原生壓縮已正式提交，也無法驗證該次摘要品質。`summary-unavailable` 不代表摘要通過。
+- 內建引擎及 Codex 的實際手動、自動壓縮都未驗收。重要決策請另存，勿僅依賴本外掛。
+
+## 4. 停用與回復
+
+先確認是本次新裝的外掛。若不符合預期，請在同一環境執行：
+
+```sh
+openclaw plugins disable compact-handoff
+openclaw plugins inspect compact-handoff --json
+```
+
+核對外掛不再啟用。若需讓執行中的 Gateway 套用，請交由管理員安排並核對實際狀態。停用不等於卸載，也不刪除交接檔或會話。不要用舊版覆蓋、匯入舊索引、還原其他人的設定或刪除資料庫。既有安裝與客製版須另訂回退計畫。
+
+## 5. 發行檔驗證
+
+[GitHub Release](https://github.com/JasperYang0609/openclaw-compact-handoff/releases/tag/v0.3.0) 的 `openclaw-compact-handoff-0.3.0.tgz` 是同一份五檔成品，SHA-256：`6a6cacd6821f402cedd0d3be934218efb52d05e0076b7632ae69728ba86790e1`。下載成品和 `SHA256SUMS` 到同一空白目錄後，可使用 `shasum -a 256 -c SHA256SUMS`。GitHub 自動產生的 Source code ZIP/TAR 是開發原始碼，不要安裝。固定 Git 提交不會自動跟隨新版；`openclaw plugins update compact-handoff --dry-run` 僅供預覽。
+
+---
 
 ## Historical root hook v0.2.0 only
 
-The remaining sections describe the old hook. Do **not** run them to install, upgrade or roll back the managed preview. No restart or change to safeguards is part of preview installation.
+The remaining sections describe the old hook. Do **not** run them to install, upgrade or roll back the managed v0.3.0 plugin. No restart or change to safeguards is part of preview installation.
 
 <details>
 <summary>Show old hook instructions</summary>

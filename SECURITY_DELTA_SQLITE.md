@@ -1,4 +1,9 @@
-# Security delta — managed handoff 0.3.0-rc.4 (local candidate)
+# Security delta — managed handoff 0.3.0
+
+**Release boundary (A01/A02/A03/A08/A10, V8/V13/V15/V16).** The installer changes only version metadata and documentation from RC.4. The executable and requested access remain identical. Pin five files to one Git commit; compare the source rebuild, tar, anonymous Git download and runtime. Use only the stock consent prompts. Test denial, revocation and local disablement on a clean profile; retain private local state. The reference recovery state is disabled, not a downgrade, deletion or unsupported migration. No expansion of trust, no live-service changes and no claims for untested native compaction. Known precision limits in the [validation record](SQLITE_VALIDATION.md) remain open.
+
+## Historical review: 0.3.0-rc.4
+
 
 ## RC.4 — changed controls only
 

@@ -1,27 +1,39 @@
-# OpenClaw Compact Handoff
+# OpenClaw Compact Handoff · v0.3.0
 
-> **此分支為本機 0.3.0-rc.4 驗收候選，未發布。** 本分支的套件指紋僅供本機驗證；以下安裝方式仍指向先前的公開 RC.3，不包含這次修復。
+在長對話中，讓助理從同一會話**仍可見的文字**接續決策、限制與下一步。這是輔助交接，不是備份，也不會取代原生壓縮。
 
-**公版測試版 0.3.0-rc.3｜限 OpenClaw 2026.12.15 的隔離測試環境。** 不必自己編譯、改原始碼或手填權限。請先確認沒有舊版或客製版，檢查來源與讀取對話的要求，再由官方安裝器互動確認。不要裝到正式環境。這個原始碼分支的根目錄仍是舊 hook，**不是**公版安裝包。
+**只支援官方 OpenClaw 2026.12.15 全新安裝。** 2026.12.16 及其他版本不支援，請勿為此降版。若已有同名 hook、外掛、預覽版或客製版，請勿覆蓋或並用。
+
+## 安裝
+
+先查 `openclaw plugins list` 與 `openclaw hooks list`，確認沒有同名項目。以下指令會先比對版本，再安裝作者預先建好的五個檔案；不用編譯或改設定。在互動式終端機審閱來源及「讀取對話」要求。可拒絕；若要求覆蓋或額外權限，請取消。不要貼出完整檢查結果，內含本機資訊。
 
 ```sh
-openclaw plugins install git:github.com/JasperYang0609/openclaw-compact-handoff@0802f0c6ac50caf816615a694a5f4d697aea7cd2
+case "$(openclaw --version)" in
+  'OpenClaw 2026.12.15'|'OpenClaw 2026.12.15 ('*')')
+    openclaw plugins install git:github.com/JasperYang0609/openclaw-compact-handoff@f71f984a7410eb5312c3728ab6dd6fb4d6c6dbdc &&
+      openclaw plugins inspect compact-handoff --runtime --json ;;
+  *) echo '未安裝：只支援 OpenClaw 2026.12.15，請勿降版。' >&2; false ;;
+esac
 ```
 
-[繁中安裝與回退說明](INSTALL.md) · [五檔安裝成品](https://github.com/JasperYang0609/openclaw-compact-handoff/tree/0802f0c6ac50caf816615a694a5f4d697aea7cd2) · [驗收與尚未通過的項目](SQLITE_VALIDATION.md)
+[安裝、授權與停用](INSTALL.md) · [GitHub Release](https://github.com/JasperYang0609/openclaw-compact-handoff/releases/tag/v0.3.0) · [成品指紋](plugin/preview.json) · [驗收與限制](SQLITE_VALIDATION.md)
 
-## Managed preview — not a stable upgrade
+**請使用上方安裝指令。** 預設分支和 GitHub 自動產生的 Source code 壓縮檔是原始碼，不是可直接安裝的外掛。根目錄套件仍是不同的舊 hook。
 
-Use the command above **only** in a fresh, disposable profile with synthetic conversations and no existing hook, fork or managed copy. Review the pinned Git source and conversation-read request. Do not force replacement or change permissions to get past a refusal. Installing this source branch or the repository root selects the wrong package. The stable tag is still the older four-event hook, not a SQLite upgrade.
+## 使用前須知
 
-One upstream extension uses the host's current, scoped transcript. A permitted prompt can capture early evidence or recover currently visible history after a compaction signal. It never opens an old JSONL file, changes the compaction threshold, calls a model or installs a context engine. Same-session injection requires fresh binding and visible-prefix checks. One complete envelope in model input plus successful end of the same run confirms handoff; not delivery or comprehension. Local redacted files are still sensitive plaintext.
+- 重置後可能錯過提前保存的時機。已確認 1,500,000 和 1,500,001 bytes 會漏存，這兩筆是例子，不是漏存範圍的上限。
+- 外掛無法證明同一次原生壓縮已正式提交，也無法驗證該次摘要品質。`summary-unavailable` 不代表摘要通過。
+- 內建引擎及 Codex 的實際手動、自動壓縮都未驗收。重要決策請另存，勿僅依賴本外掛。
+- 交接檔存於本機，遮蔽敏感內容後仍是明文。請限制工作區讀取權限，勿上傳或公開索引。外掛本身不需要額外模型、金鑰或雲端服務。
 
-Not certified: all reset-window sizes, native summary/commit audit, cross-ID continuity, live built-in or Codex compaction, other host versions, or upgrades of third-party forks. Read the [package notes](plugin/README.md) and [security review](SECURITY_DELTA_SQLITE.md). [Local candidate fingerprints](plugin/preview.json) are checked by the rebuild test; they are not the [RC.3 fingerprints](https://github.com/JasperYang0609/openclaw-compact-handoff/blob/3bbda3e2870dffc4bdbd0e5f3f2bea78e179296d/plugin/preview.json). The real host gate is separate.
+**English:** This is the official v0.3.0 managed plugin for fresh installations of stock OpenClaw **2026.12.15 only**. Use the pinned Git installer above, not the root package, a source archive or a previous hook. Review both prompts. Local handoffs use only authorized visible text in the same session. Reset-window saves can be missed, and the host does not prove same-compaction commit or summary quality. Live built-in and Codex manual/automatic compaction remain unverified. This is not an upgrade or a backup.
 
-## Legacy reference — not the managed preview
+## 舊版資料｜僅限 v0.2.0
 
 <details>
-<summary>Historical root hook instructions and limitations (not for rc.3)</summary>
+<summary>Historical v0.2.0 hook instructions — not for v0.3.0</summary>
 
 [![CI](https://github.com/JasperYang0609/openclaw-compact-handoff/actions/workflows/ci.yml/badge.svg)](https://github.com/JasperYang0609/openclaw-compact-handoff/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
