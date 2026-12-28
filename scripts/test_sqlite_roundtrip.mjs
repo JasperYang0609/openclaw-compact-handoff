@@ -286,12 +286,16 @@ export async function verifyRoundtrip({
       (await store.readTranscriptStatsAsync(scope)).sizeBytes,
       expected + items.length - 1,
     );
-    await registered.get("message:preprocessed")({
+    const coldEarly = () => registered.get("message:preprocessed")({
       type: "message",
       action: "preprocessed",
       sessionKey,
       context: { ...ctx("cold-save") },
     });
+    await coldEarly();
+    assert.equal((await get()).all === prior, true);
+    await replaceSessionEntry(scope, { ...entry(sessionId, 308750), updatedAt: 1 });
+    await coldEarly();
     const snap = await get();
     assert.equal(snap.m.phase, "early");
     assert.equal(snap.m.bytesKnown, true);
@@ -314,7 +318,7 @@ export async function verifyRoundtrip({
     assert.equal(actual.length, items.length);
     assert.ok(actual.every((row, i) => JSON.stringify(row) === JSON.stringify(items[i])));
     console.log(
-      "PASS host cold roundtrip: low pressure / high bytes, scoped content recovered, original length verified after restore",
+      "PASS host cold roundtrip: high bytes skipped until 65%, scoped content recovered, original length verified after restore",
     );
   } catch (e) {
     console.error(

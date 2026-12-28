@@ -4,6 +4,8 @@
 
 **只支援官方 OpenClaw 2026.12.15 全新安裝。** 2026.12.16 及其他版本不支援，請勿為此降版。若已有同名 hook、外掛、預覽版或客製版，請勿覆蓋或並用。
 
+> **主分支（尚未發行）**：新版外掛與舊版 hook 都只在 Context 使用率達 65% 時才可能提前保存。用量未知時不會改用 Transcript 大小觸發。容量仍可顯示；原生壓縮前後的交接與恢復不受此門檻限制。下方固定版本 v0.3.0 不含這項變更。
+
 ## 安裝
 
 先查 `openclaw plugins list` 與 `openclaw hooks list`，確認沒有同名項目。以下指令會先比對版本，再安裝作者預先建好的五個檔案；不用編譯或改設定。在互動式終端機審閱來源及「讀取對話」要求。可拒絕；若要求覆蓋或額外權限，請取消。不要貼出完整檢查結果，內含本機資訊。
@@ -17,7 +19,7 @@ case "$(openclaw --version)" in
 esac
 ```
 
-[安裝、授權與停用](INSTALL.md) · [GitHub Release](https://github.com/JasperYang0609/openclaw-compact-handoff/releases/tag/v0.3.0) · [成品指紋](plugin/preview.json) · [驗收與限制](SQLITE_VALIDATION.md)
+[安裝、授權與停用](INSTALL.md) · [GitHub Release](https://github.com/JasperYang0609/openclaw-compact-handoff/releases/tag/v0.3.0) · [成品指紋](https://github.com/JasperYang0609/openclaw-compact-handoff/blob/v0.3.0/plugin/preview.json) · [驗收與限制](SQLITE_VALIDATION.md)
 
 **請使用上方安裝指令。** 預設分支和 GitHub 自動產生的 Source code 壓縮檔是原始碼，不是可直接安裝的外掛。根目錄套件仍是不同的舊 hook。
 
@@ -111,7 +113,7 @@ OpenClaw's internal hook API can change. After every OpenClaw upgrade, run the v
 
 There are two separate trigger layers:
 
-1. **Early handoff:** this pack writes a safety handoff when persisted context reaches 65% of the reported context window or the active transcript reaches 1.5 MB. This does not compact the session.
+1. **Early handoff:** on `main`, both implementations require at least 65% context usage. Transcript size is diagnostic only, never a fallback trigger. This does not compact the session. Existing release pins keep their original behavior.
 2. **Native compaction:** OpenClaw decides when to compact according to its active model, context budget, reserve settings, transcript size, provider behavior, and manual `/compact` requests. This pack listens to the before/after events; it does not override that decision.
 
 Early snapshots are throttled per session. They use a five-minute hard floor and bounded refresh rules so a high-pressure session does not write on every message.

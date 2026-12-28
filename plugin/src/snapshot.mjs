@@ -87,16 +87,11 @@ export function exactWindowBytes(a, b, rows, wire) {
     return undefined;
   return a.sizeBytes - (rows - 1);
 }
-export function shouldSave(p, bytes, last = {}, now = Date.now(), provenLarge = false) {
-  const ratioHit = p.ratio >= 0.65,
-    byteHit =
-      (natural(bytes) && bytes >= 1_500_000) || (bytes === undefined && provenLarge === true);
+// Retain the positional bytes argument for older callers, never for eligibility.
+export function shouldSave(p, _bytes, last = {}, now = Date.now()) {
+  if (!Number.isFinite(p.ratio)) return { save: false, reason: "insufficient-evidence" };
+  if (p.ratio < 0.65) return { save: false, reason: "low" };
   const bucket = p.ratio >= 0.75 ? "high" : "soft";
-  if (!ratioHit && !byteHit)
-    return {
-      save: false,
-      reason: p.ratio === undefined || bytes === undefined ? "insufficient-evidence" : "low",
-    };
   const delta = now - last.at;
   const down = last.bucket === "high" && bucket === "soft";
   const up =
@@ -106,7 +101,7 @@ export function shouldSave(p, bytes, last = {}, now = Date.now(), provenLarge = 
   const save =
     !natural(last.at) ||
     (!down && (delta < 0 || delta >= 20 * minute || (delta >= 5 * minute && up)));
-  return { save, bucket, reason: save ? (ratioHit ? "pressure" : "bytes") : "throttle" };
+  return { save, bucket, reason: save ? "pressure" : "throttle" };
 }
 
 // Only use visible, ordinary text. In particular, role=user does not make a

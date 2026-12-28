@@ -430,13 +430,11 @@ export function createHandoff(host) {
       }
       const writing = phases.has(kind);
       const budget = pressure(entry, ctx);
-      // A cheap upper bound below the byte threshold is only a reason to skip,
-      // never evidence to publish. Do not fetch text on low-pressure small turns.
-      if (kind === "early" && !(budget.ratio >= 0.65)) {
-        const total = await io(() => host.sdk.readTranscriptStatsAsync(target));
-        if (!natural(total?.sizeBytes) || total.sizeBytes < 1_500_000) {
-          if (!natural(total?.sizeBytes) || budget.ratio === undefined)
-            warn("insufficient-evidence");
+      // Check eligibility before reading any transcript. Recheck throttling under the lock.
+      if (kind === "early") {
+        const eligibility = shouldSave(budget);
+        if (!eligibility.save) {
+          if (eligibility.reason === "insufficient-evidence") warn(eligibility.reason);
           return;
         }
       }
@@ -469,16 +467,6 @@ export function createHandoff(host) {
           }
           throw e;
         }
-      }
-      if (
-        kind === "early" &&
-        !(budget.ratio >= 0.65) &&
-        !(snapshot.bytes >= 1_500_000) &&
-        !snapshot.provenLarge
-      ) {
-        if (snapshot.bytes === undefined || budget.ratio === undefined)
-          warn("insufficient-evidence");
-        return;
       }
       active();
       const dir = await directory(workspace, bound.bound, writing);
@@ -568,7 +556,7 @@ export function createHandoff(host) {
             const last = snapshot.continues ? (m?.early ?? {}) : {};
             let early = last;
             if (kind === "early") {
-              const choice = shouldSave(budget, snapshot.bytes, last, t, snapshot.provenLarge);
+              const choice = shouldSave(budget, undefined, last, t);
               if (!choice.save) {
                 if (choice.reason === "insufficient-evidence") warn(choice.reason);
                 if (

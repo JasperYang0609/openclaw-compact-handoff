@@ -4,7 +4,7 @@ This file is the authoritative automation guide for this repository.
 
 ## Select the distribution first
 
-v0.3.0 is an official, limited-scope release of the managed plugin for **fresh installs on stock OpenClaw 2026.12.15 only**. The root is a different legacy hook. Use only the five-file immutable Git commit in `plugin/preview.json` after reading `INSTALL.md` and `SQLITE_VALIDATION.md`. The filename is historical; the pin is release-specific. Check for an existing installation and host compatibility, obtain normal interactive consent, then inspect the runtime and the exact Git revision. Stop on an unsupported host, existing copy, unclear identity or missing consent. Never install the root, downgrade, override policy, set grants, replace a fork, restart a Gateway or import private data. A dry-run is not approval to update.
+v0.3.0 is an official, limited-scope release of the managed plugin for **fresh installs on stock OpenClaw 2026.12.15 only**. The root is a different legacy hook. Use only the five-file immutable Git commit in `plugin/preview.json` **at tag v0.3.0**, not the development pin on `main`, after reading `INSTALL.md` and `SQLITE_VALIDATION.md`. The filename is historical; the pin is release-specific. Check for an existing installation and host compatibility, obtain normal interactive consent, then inspect the runtime and the exact Git revision. Stop on an unsupported host, existing copy, unclear identity or missing consent. Never install the root, downgrade, override policy, set grants, replace a fork, restart a Gateway or import private data. A dry-run is not approval to update.
 
 Preserve the verification procedure below, rebuild and compare all five files and run the separate host gate before a release. The limited release accepts the documented reset-window misses and does not certify native summary proofs, live compaction or upgrade/rollback of existing copies; never turn these exceptions into a passing test or a general release waiver. Preserve safety, authorization, scope and integrity gates. The following older instructions are for **explicitly selected v0.2.0 only**, never a managed installation.
 
@@ -163,7 +163,7 @@ Before pushing, accumulate a reviewable change and run `npm run check:push`. Non
 
 - This pack supplements OpenClaw native compaction; it does not replace the native summarizer.
 - It does not choose the native compaction threshold.
-- It creates a bounded early handoff at 65% context pressure or 1.5 MB transcript size, then listens to native before/after compaction events.
+- On `main`, early handoff requires 65% context usage; transcript size is diagnostic only. Native before/after events are independent. Historical release pins retain their original triggers.
 - It performs no network request and no LLM call.
 - It cannot guarantee that every native summary is semantically perfect; it adds continuity, isolation, audit, and recovery defenses.
 - Internal hook APIs may change after an OpenClaw upgrade; reverify after every upgrade.

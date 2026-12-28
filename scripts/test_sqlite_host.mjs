@@ -276,10 +276,17 @@ try {
   console.log(
     "SQLite only: separate agents, shared ID, distinct keys; multipage=true statsExact=true",
   );
+  const setUsageA = (used) => store.upsertSessionEntry({
+    agentId: a.agentId, sessionKey: a.sessionKey, entry: entry(a.sessionId, used),
+  });
   stage = "early-a";
   await early(a);
+  stageCheck((await snapshot()).m === null, "bytes alone must not trigger");
+  await setUsageA(308750);
+  await early(a);
+  await setUsageA(80000);
   const first = await snapshot();
-  stageCheck(first.m?.phase === "early" && first.m.bytesKnown, "byte threshold");
+  stageCheck(first.m?.phase === "early" && first.m.bytesKnown, "65% with byte diagnostics");
   verify(first.text);
   assert.ok(!prohibited.test(first.all));
   stage = "early-b";
@@ -290,7 +297,7 @@ try {
     "ratio only",
   );
   console.log(
-    "PASS packed entry: A low ratio/high bytes; B high ratio/low bytes; exact semantic markers; no cross-read",
+    "PASS packed entry: A high bytes skipped until 65%; B high ratio/low bytes; exact semantic markers; no cross-read",
   );
   stage = "mixed";
   const folder = path.dirname(loc(a));
@@ -452,7 +459,7 @@ try {
       warnings.every((v) => /^compact-handoff: [a-z-]+$/.test(v)),
   );
   console.log("PASS oversized, empty, denied; no stale fallback; diagnostics contain codes only");
-  stage = "reset and branch positive threshold proof";
+  stage = "reset and branch context-only eligibility";
   runtime.setRuntimeConfigSnapshot(config);
   const longText = "文".repeat(75000);
   const activeLarge = (start) =>
@@ -475,19 +482,24 @@ try {
             ];
     events.push(message("last", mode === "retain" ? "reset" : "large6", user + " mode=" + mode));
     await writer.replaceTranscriptEvents(a, events);
+    const previous = (await snapshot()).all;
     await early(a);
+    stageCheck((await snapshot()).all === previous, "large reset window alone must not trigger");
+    await setUsageA(308750);
+    await early(a);
+    await setUsageA(80000);
     const fresh = await snapshot();
     stageCheck(
       fresh.m.phase === "early" &&
         !fresh.m.bytesKnown &&
         fresh.m.thresholdProven === true &&
         fresh.text.includes("mode=" + mode),
-      "reset large trigger",
+      "reset context trigger with size diagnostics",
     );
     verify(fresh.text);
   }
   console.log(
-    "PASS low ratio, over 1.5 MB visible UTF-8 payload after clear, retained reset and branch; exact totals still unknown",
+    "PASS large visible payload skipped until 65% after clear, retained reset and branch; exact totals still unknown",
   );
   stage = "packed bridge and cold roundtrip";
   runtime.setRuntimeConfigSnapshot(config);

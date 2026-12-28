@@ -1502,6 +1502,31 @@ try {
   if (error?.code !== 'ENOENT') throw error;
 }
 
+// Keep the transcript fixed above the old byte threshold; only usage may qualify.
+const largeFile = path.join(root, 'context-only.jsonl');
+await fs.writeFile(largeFile, (await fs.readFile(sessionFile, 'utf8') + '\n').repeat(3000));
+const largeBytes = (await fs.stat(largeFile)).size;
+if (largeBytes <= 1_500_000) throw new Error('expected an oversized transcript fixture');
+const largeKey = 'agent:main:context-only';
+const largeBase = path.join(root, 'memory/session_handoffs/session_' + largeKey);
+for (const totalTokens of [undefined, 6499, 6500]) {
+  await handler({
+    ...earlyLowEvent,
+    sessionKey: largeKey,
+    context: {
+      workspaceDir: root,
+      sessionEntry: { sessionId: 'context-only', sessionFile: largeFile, totalTokens, contextTokens: 10000 },
+    },
+  });
+  const saved = await fs.stat(largeBase + '.MEMORY.md').then(() => true, (e) => {
+    if (e.code !== 'ENOENT') throw e;
+    return false;
+  });
+  if (saved !== (totalTokens === 6500)) throw new Error(`unexpected large transcript trigger at ${totalTokens}`);
+}
+const largeState = JSON.parse(await fs.readFile(largeBase + '.state.json', 'utf8'));
+if (largeState.lastTranscriptBytes !== largeBytes) throw new Error('transcript byte diagnostic was lost');
+
 const earlyHighEvent = {
   type: 'message',
   action: 'preprocessed',

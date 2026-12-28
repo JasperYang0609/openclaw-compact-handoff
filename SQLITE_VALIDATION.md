@@ -1,6 +1,6 @@
 # Compact Handoff v0.3.0 — release boundary, 2026-12-21
 
-**Supported distribution:** the [five-file managed plugin](plugin/preview.json), fresh stock 2026.12.15 installations only. This is a best-effort same-session visible-text handoff, not native compaction assurance. Neither the source root nor a GitHub source archive is the installer. [Installation and safe disablement](INSTALL.md).
+**Supported distribution:** the [five-file managed plugin](https://github.com/JasperYang0609/openclaw-compact-handoff/blob/v0.3.0/plugin/preview.json), fresh stock 2026.12.15 installations only. This is a best-effort same-session visible-text handoff, not native compaction assurance. Neither the source root nor a GitHub source archive is the installer. [Installation and safe disablement](INSTALL.md).
 
 - Installer commit `f71f984a7410eb5312c3728ab6dd6fb4d6c6dbdc` · tree `10798aa41b40500921886460aefeb13c8a6a3eee` · archive SHA-256 `6a6cacd6821f402cedd0d3be934218efb52d05e0076b7632ae69728ba86790e1`.
 - JS SHA-256 `ceec24ccde18c4207bf8bd26e95d32040fe0273639ad90f02639b069a39d2c43`. Only version metadata and documentation differ from the RC.4 package. The contract and thresholds are unchanged. The prior full-function gates below have not been reclassified as passes.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Both the managed plugin and legacy hook now require at least 65% context usage for early handoff. Large transcripts no longer trigger capture when usage is low or unavailable. Byte diagnostics, throttling, compaction callbacks and recovery are unchanged.
+
 ## [0.3.0] - 2026-12-21
 
 - Official managed plugin for fresh installations on stock OpenClaw 2026.12.15 only. Use the five-file Git installer in [INSTALL.md](INSTALL.md). The repository root remains a distinct legacy hook.

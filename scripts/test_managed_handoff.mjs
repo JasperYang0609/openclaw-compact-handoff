@@ -130,14 +130,27 @@ async function fixture(t) {
   return { fire, ctx, state, sdk, make, all, dir: workspaceDir };
 }
 
-test("T04–06 thresholds require an exact window or a trusted fresh runtime ratio", () => {
-  for (const [size, pass] of [
-    [1499999, false],
-    [1500000, true],
-    [1500001, true],
-    [undefined, false],
-  ])
-    assert.equal(shouldSave({}, size, {}, 2e12).save, pass);
+test("Large transcripts never trigger early capture or history reads below 65% or without trusted usage", async (t) => {
+  const { fire, state, sdk, all } = await fixture(t);
+  state.rows.push(record(8, "assistant", "文".repeat(500001)));
+  assert.ok((await sdk.readTranscriptStatsAsync()).sizeBytes > 1_500_000);
+  let statsReads = 0;
+  const readStats = sdk.readTranscriptStatsAsync;
+  sdk.readTranscriptStatsAsync = async () => { statsReads++; return readStats(); };
+  for (const change of [{ totalTokens: 308749 }, { totalTokens: 400000, totalTokensFresh: false }]) {
+    Object.assign(state.e, change);
+    await fire("early");
+    assert.equal(await all(), "");
+    assert.equal(state.calls, 0);
+    assert.equal(statsReads, 0);
+  }
+});
+
+test("T04–06 only a trusted fresh runtime ratio qualifies; byte counts remain diagnostic", () => {
+  for (const size of [1499999, 1500000, 1500001, undefined]) {
+    assert.equal(shouldSave({}, size, {}, 2e12, true).save, false);
+    assert.equal(shouldSave({ ratio: 0.64999 }, size, {}, 2e12, true).save, false);
+  }
   for (const [used, limit, pass] of [
     [308749, 475000, false],
     [308750, 475000, true],
@@ -155,7 +168,7 @@ test("T04–06 thresholds require an exact window or a trusted fresh runtime rat
   ])
     assert.equal(pressure({ ...sensor(400000), ...d }, opts).ratio, undefined);
   assert.equal(pressure(sensor(0), opts).ratio, 0);
-  assert.equal(shouldSave({}, 1500000, {}, 2e12).save, true);
+  assert.equal(shouldSave({ ratio: 0.65 }, 0, {}, 2e12).reason, "pressure");
   const stats = { eventCount: 3, maxSeq: 3, sizeBytes: 1500002 };
   assert.equal(exactWindowBytes(stats, stats, 3, 1500003), 1500000);
   assert.equal(exactWindowBytes(stats, stats, 2, 1500003), undefined);

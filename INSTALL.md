@@ -19,7 +19,7 @@ case "$(openclaw --version)" in
 esac
 ```
 
-1. 來源必須是 `JasperYang0609/openclaw-compact-handoff`，提交 `f71f984a7410eb5312c3728ab6dd6fb4d6c6dbdc`。可先[查看五檔](https://github.com/JasperYang0609/openclaw-compact-handoff/tree/f71f984a7410eb5312c3728ab6dd6fb4d6c6dbdc)與[逐檔 SHA-256](plugin/preview.json)。
+1. 來源必須是 `JasperYang0609/openclaw-compact-handoff`，提交 `f71f984a7410eb5312c3728ab6dd6fb4d6c6dbdc`。可先[查看五檔](https://github.com/JasperYang0609/openclaw-compact-handoff/tree/f71f984a7410eb5312c3728ab6dd6fb4d6c6dbdc)與[逐檔 SHA-256](https://github.com/JasperYang0609/openclaw-compact-handoff/blob/v0.3.0/plugin/preview.json)。
 2. 僅在接受外掛可讀取對話時確認。取消或被政策拒絕就停止，不要強制安裝或另開權限。
 3. 若安裝已完成但檢查失敗，**不要再安裝一次**。只重跑 `openclaw plugins inspect compact-handoff --runtime --json`，核對版本 `0.3.0`、Git 提交、`loaded`、已啟用、已啟動、對話讀取同意、6 個 typed hooks、2 個內部事件及零診斷。不要只看退出碼。
 4. 如現有服務提示需重新載入，請由管理員依該服務的維護流程處理。CLI 驗證不代表目前的 Gateway 已載入，也不代表實際壓縮已驗收。

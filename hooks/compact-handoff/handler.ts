@@ -31,7 +31,6 @@ const EARLY_FORCE_TOKEN_RATIO = 0.75;
 const EARLY_MIN_TOKEN_DELTA = 10000;
 const EARLY_HARD_MIN_INTERVAL_MS = 5 * 60 * 1000;
 const EARLY_REFRESH_INTERVAL_MS = 20 * 60 * 1000;
-const EARLY_TRANSCRIPT_BYTES = 1500 * 1000;
 const ARCHIVE_RETENTION_PER_PHASE = 5;
 const ARCHIVE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const ARCHIVE_INSTANCE_SEPARATOR = "@";
@@ -2379,14 +2378,13 @@ async function maybeWriteEarlyHandoffUnlocked(event: any) {
   const contextTokens = typeof sessionEntry.contextTokens === "number" ? sessionEntry.contextTokens : undefined;
   const ratio = totalTokens && contextTokens ? totalTokens / contextTokens : 0;
   if (sessionEntry.canonicalUnavailable) throw fileLockError("canonical identity unavailable", "ECANONICAL");
+  if (!Number.isFinite(ratio) || ratio < EARLY_TOKEN_RATIO) return;
   const canonicalTail = sessionEntry.canonical ? await readSessionTail(sessionEntry) : undefined;
   if (canonicalTail && !canonicalTail.available) {
     logWarn(`canonical early handoff unavailable: ${canonicalTail.reason || "canonical-read-failed"}`);
     throw fileLockError("canonical tail unavailable", "ECANONICAL");
   }
   const byteSize = canonicalTail?.scannedBytes ?? await transcriptByteSize(sessionEntry.sessionFile, sessionEntry.sessionFileIdentity);
-  const thresholdHit = ratio >= EARLY_TOKEN_RATIO || (byteSize ?? 0) >= EARLY_TRANSCRIPT_BYTES;
-  if (!thresholdHit) return;
 
   const state = await readEarlyState(handoffDir, sessionKeyOrId);
   const now = Date.now();
@@ -2428,9 +2426,7 @@ async function maybeWriteEarlyHandoffUnlocked(event: any) {
   event.context ||= {};
   event.context.triggerReason = clockRollback
     ? "persisted-clock-in-future"
-    : ratio >= EARLY_TOKEN_RATIO
-    ? `token-ratio-${ratio.toFixed(2)}`
-    : `transcript-bytes-${byteSize}`;
+    : `token-ratio-${ratio.toFixed(2)}`;
   await writeHandoffUnlocked(event, "early", sessionEntry);
   await writeEarlyState(handoffDir, sessionKeyOrId, {
     ...state,
